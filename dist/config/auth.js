@@ -14,6 +14,7 @@ export const auth = betterAuth({
     emailAndPassword: {
         enabled: true,
         minPasswordLength: 8,
+        requireEmailVerification: false,
         sendResetPassword: async ({ user, url }) => {
             if (env.NODE_ENV === "production") {
                 throw new AppError(503, "INTERNAL_SERVER_ERROR", "Password reset email delivery is not configured");

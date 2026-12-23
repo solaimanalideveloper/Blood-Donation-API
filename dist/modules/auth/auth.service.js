@@ -91,16 +91,3 @@ export async function requestPasswordReset(email) {
         mapAuthError(error);
     }
 }
-export async function verifyEmail(token, callbackURL) {
-    try {
-        return await auth.api.verifyEmail({
-            query: {
-                token,
-                ...(callbackURL ? { callbackURL } : {}),
-            },
-        });
-    }
-    catch (error) {
-        mapAuthError(error);
-    }
-}

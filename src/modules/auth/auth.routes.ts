@@ -7,14 +7,12 @@ import {
   passwordResetSchema,
   signInSchema,
   signUpSchema,
-  verifyEmailSchema,
 } from "./auth.validation.ts";
 
 export const authRouter = Router();
 
 const strictAuthLimit = createRateLimiter(15 * 60_000, 5, "Too many authentication attempts");
 const moderateAuthLimit = createRateLimiter(60_000, 30, "Too many authentication requests");
-const publicReadLimit = createRateLimiter(60_000, 60, "Too many verification requests");
 
 authRouter.post(
   "/sign-up",
@@ -34,11 +32,5 @@ authRouter.post(
   strictAuthLimit,
   validate({ body: passwordResetSchema }),
   authController.passwordReset,
-);
-authRouter.get(
-  "/verify-email",
-  publicReadLimit,
-  validate({ query: verifyEmailSchema }),
-  authController.verifyEmail,
 );
 authRouter.get("/me", moderateAuthLimit, authenticate, authController.getMe);

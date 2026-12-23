@@ -16,7 +16,3 @@ export const passwordResetSchema = z.object({
   email: z.string().email(),
 });
 
-export const verifyEmailSchema = z.object({
-  token: z.string().min(1),
-  callbackURL: z.string().url().optional(),
-});

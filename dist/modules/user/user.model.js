@@ -18,7 +18,6 @@ export async function findUserById(id) {
             name: 1,
             role: 1,
             status: 1,
-            emailVerified: 1,
             createdAt: 1,
         },
     });

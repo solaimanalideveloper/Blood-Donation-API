@@ -16,6 +16,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
+    requireEmailVerification: false,
     sendResetPassword: async ({ user, url }) => {
       if (env.NODE_ENV === "production") {
         throw new AppError(

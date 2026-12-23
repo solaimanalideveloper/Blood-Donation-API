@@ -7,7 +7,6 @@ export interface AuthUser {
   name: string | null;
   role: UserRole;
   status: AccountStatus;
-  emailVerified: boolean;
 }
 
 export interface SignUpInput {

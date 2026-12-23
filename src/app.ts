@@ -36,6 +36,15 @@ app.use(
     "Too many authentication requests",
   ),
 );
+app.all("/api/auth/verify-email", (_req, res) => {
+  res.status(404).json({ message: "Not found" });
+});
+app.all("/api/auth/send-verification-email", (_req, res) => {
+  res.status(404).json({ message: "Not found" });
+});
+app.all("/api/auth/send-verification-email", (_req, res) => {
+  res.status(404).json({ message: "Not found" });
+});
 app.all("/api/auth/*splat", toNodeHandler(auth));
 app.use(
   express.json({

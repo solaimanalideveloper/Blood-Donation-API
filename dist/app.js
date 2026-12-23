@@ -18,6 +18,15 @@ app.use(cors({
 }));
 app.use("/api/v1", createRateLimiter(env.RATE_LIMIT_WINDOW_MS, env.RATE_LIMIT_MAX, "Too many API requests"));
 app.use("/api/auth", createRateLimiter(env.RATE_LIMIT_WINDOW_MS, env.RATE_LIMIT_MAX, "Too many authentication requests"));
+app.all("/api/auth/verify-email", (_req, res) => {
+    res.status(404).json({ message: "Not found" });
+});
+app.all("/api/auth/send-verification-email", (_req, res) => {
+    res.status(404).json({ message: "Not found" });
+});
+app.all("/api/auth/send-verification-email", (_req, res) => {
+    res.status(404).json({ message: "Not found" });
+});
 app.all("/api/auth/*splat", toNodeHandler(auth));
 app.use(express.json({
     verify: (req, _res, buffer) => {

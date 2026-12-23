@@ -42,16 +42,8 @@ const passwordReset = async (req: Request, res: Response) => {
   res.status(200).json({ message: "If email exists, reset link sent" });
 };
 
-const verifyEmail = async (req: Request, res: Response) => {
-  const result = await authService.verifyEmail(
-    req.query.token as string,
-    req.query.callbackURL as string | undefined,
-  );
-  res.status(200).json({ data: result });
-};
-
 const getMe = (req: Request, res: Response) => {
   res.status(200).json({ data: req.user });
 };
 
-export default { signUp, signIn, signOut, passwordReset, verifyEmail, getMe };
+export default { signUp, signIn, signOut, passwordReset, getMe };

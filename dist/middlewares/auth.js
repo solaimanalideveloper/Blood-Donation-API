@@ -10,7 +10,7 @@ export const getAuthenticatedUser = async (headers) => {
     if (!ObjectId.isValid(session.user.id)) {
         throw new AppError(401, "UNAUTHORIZED", "Invalid session user");
     }
-    const user = await usersCollection.findOne({ _id: new ObjectId(session.user.id) }, { projection: { email: 1, name: 1, role: 1, status: 1, emailVerified: 1 } });
+    const user = await usersCollection.findOne({ _id: new ObjectId(session.user.id) }, { projection: { email: 1, name: 1, role: 1, status: 1 } });
     if (!user)
         throw new AppError(401, "UNAUTHORIZED", "Session user no longer exists");
     if (!["donor", "recipient", "hospital", "admin"].includes(user.role ?? "") ||
@@ -26,7 +26,6 @@ export const getAuthenticatedUser = async (headers) => {
         name: user.name ?? null,
         role: user.role,
         status: user.status,
-        emailVerified: user.emailVerified,
     };
 };
 const authenticate = async (req, _res, next) => {

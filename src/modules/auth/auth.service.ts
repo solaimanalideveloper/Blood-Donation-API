@@ -106,15 +106,3 @@ export async function requestPasswordReset(email: string) {
   }
 }
 
-export async function verifyEmail(token: string, callbackURL?: string) {
-  try {
-    return await auth.api.verifyEmail({
-      query: {
-        token,
-        ...(callbackURL ? { callbackURL } : {}),
-      },
-    });
-  } catch (error) {
-    mapAuthError(error);
-  }
-}
