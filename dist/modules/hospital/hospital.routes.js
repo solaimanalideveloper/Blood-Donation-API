@@ -1,0 +1,11 @@
+import { Router } from "express";
+import authenticate from "../../middlewares/auth.js";
+import optionalAuth from "../../middlewares/optional-auth.js";
+import rbac from "../../middlewares/rbac.js";
+import validate from "../../middlewares/validate.js";
+import hospitalController from "./hospital.controller.js";
+import { createHospitalSchema, hospitalIdParamsSchema, hospitalListQuerySchema, hospitalStatusSchema, } from "./hospital.validation.js";
+export const hospitalRouter = Router();
+hospitalRouter.get("/", optionalAuth, validate({ query: hospitalListQuerySchema }), hospitalController.listHospitals);
+hospitalRouter.post("/", authenticate, rbac(["donor", "recipient", "hospital", "admin"]), validate({ body: createHospitalSchema }), hospitalController.createHospital);
+hospitalRouter.patch("/:id/status", authenticate, rbac(["admin"]), validate({ params: hospitalIdParamsSchema, body: hospitalStatusSchema }), hospitalController.updateHospitalStatus);

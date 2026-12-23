@@ -1,0 +1,13 @@
+import { Router } from "express";
+import authenticate from "../../middlewares/auth.js";
+import rbac from "../../middlewares/rbac.js";
+import validate from "../../middlewares/validate.js";
+import userController from "./user.controller.js";
+import { adminUserUpdateSchema, profileUpdateSchema, userIdParamsSchema, userListQuerySchema, } from "./user.validation.js";
+export const userRouter = Router();
+userRouter.use(authenticate);
+userRouter.get("/me", userController.getMe);
+userRouter.patch("/me", validate({ body: profileUpdateSchema }), userController.updateMe);
+userRouter.get("/", rbac(["admin"]), validate({ query: userListQuerySchema }), userController.listUsers);
+userRouter.patch("/:id", rbac(["admin"]), validate({ params: userIdParamsSchema, body: adminUserUpdateSchema }), userController.updateUser);
+userRouter.delete("/:id", rbac(["admin"]), validate({ params: userIdParamsSchema }), userController.deactivateUser);

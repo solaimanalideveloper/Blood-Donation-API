@@ -1,0 +1,24 @@
+import type { Request, Response } from "express";
+import * as dashboardService from "./dashboard.service.ts";
+import {
+  inventorySummaryQuerySchema,
+  statsQuerySchema,
+} from "./dashboard.validation.ts";
+
+const stats = async (req: Request, res: Response) => {
+  const data = await dashboardService.getStats(statsQuerySchema.parse(req.query), {
+    id: req.user!.id,
+    role: req.user!.role,
+  });
+  res.status(200).json({ data });
+};
+
+const inventorySummary = async (req: Request, res: Response) => {
+  const data = await dashboardService.getInventorySummary(
+    inventorySummaryQuerySchema.parse(req.query),
+    { id: req.user!.id, role: req.user!.role },
+  );
+  res.status(200).json({ data });
+};
+
+export default { stats, inventorySummary };

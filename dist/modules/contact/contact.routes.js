@@ -1,0 +1,12 @@
+import { Router } from "express";
+import authenticate from "../../middlewares/auth.js";
+import optionalAuth from "../../middlewares/optional-auth.js";
+import rbac from "../../middlewares/rbac.js";
+import validate from "../../middlewares/validate.js";
+import createRateLimiter from "../../utils/rate-limit.js";
+import contactController from "./contact.controller.js";
+import { contactIdParamsSchema, contactListQuerySchema, contactStatusSchema, createContactSchema, } from "./contact.validation.js";
+export const contactRouter = Router();
+contactRouter.post("/", createRateLimiter(60_000, 10, "Too many contact submissions"), optionalAuth, validate({ body: createContactSchema }), contactController.createContact);
+contactRouter.get("/", authenticate, rbac(["admin"]), validate({ query: contactListQuerySchema }), contactController.listContacts);
+contactRouter.patch("/:id/status", authenticate, rbac(["admin"]), validate({ params: contactIdParamsSchema, body: contactStatusSchema }), contactController.updateContactStatus);

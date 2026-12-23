@@ -1,0 +1,13 @@
+import { Router } from "express";
+import authenticate from "../../middlewares/auth.js";
+import rbac from "../../middlewares/rbac.js";
+import validate from "../../middlewares/validate.js";
+import createRateLimiter from "../../utils/rate-limit.js";
+import paymentController from "./payment.controller.js";
+import { checkoutSchema, sessionIdParamsSchema, } from "./payment.validation.js";
+export const paymentRouter = Router();
+export const stripeWebhookRouter = Router();
+paymentRouter.use(authenticate);
+paymentRouter.post("/checkout", rbac(["donor", "recipient", "hospital", "admin"]), createRateLimiter(60_000, 10, "Too many checkout attempts"), validate({ body: checkoutSchema }), paymentController.checkout);
+paymentRouter.get("/:sessionId", validate({ params: sessionIdParamsSchema }), paymentController.getPayment);
+stripeWebhookRouter.post("/", createRateLimiter(60_000, 120, "Too many webhook requests"), paymentController.stripeWebhook);

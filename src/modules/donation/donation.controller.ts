@@ -1,11 +1,70 @@
 import type { Request, Response } from "express";
-import donationService from "./donation.service.ts";
+import * as donationService from "./donation.service.ts";
+import {
+  donationListQuerySchema,
+  idParamsSchema,
+  requestListQuerySchema,
+} from "./donation.validation.ts";
 
-const getAllDonations = async (req: Request, res: Response) => {
-  const donations = await donationService.loadAllDonations();
-  res.send({ data: donations });
+const createRequest = async (req: Request, res: Response) => {
+  const data = await donationService.createRequest(req.body, {
+    id: req.user!.id,
+    role: req.user!.role,
+  });
+  res.status(201).json({ data });
+};
+
+const listRequests = async (req: Request, res: Response) => {
+  const filters = requestListQuerySchema.parse(req.query);
+  const result = await donationService.getRequests(filters, {
+    id: req.user!.id,
+    role: req.user!.role,
+  });
+  res.status(200).json(result);
+};
+
+const getRequest = async (req: Request, res: Response) => {
+  const { id } = idParamsSchema.parse(req.params);
+  const result = await donationService.getRequestById(id, {
+    id: req.user!.id,
+    role: req.user!.role,
+  });
+  res.status(200).json({ data: result });
+};
+
+const updateRequestStatus = async (req: Request, res: Response) => {
+  const { id } = idParamsSchema.parse(req.params);
+  const result = await donationService.updateRequestStatus(
+    id,
+    req.body.status,
+    { id: req.user!.id, role: req.user!.role },
+  );
+  res.status(200).json({ data: result });
+};
+
+const listDonations = async (req: Request, res: Response) => {
+  const filters = donationListQuerySchema.parse(req.query);
+  const result = await donationService.getDonations(filters, {
+    id: req.user!.id,
+    role: req.user!.role,
+  });
+  res.status(200).json(result);
+};
+
+const getDonation = async (req: Request, res: Response) => {
+  const { id } = idParamsSchema.parse(req.params);
+  const result = await donationService.getDonationById(id, {
+    id: req.user!.id,
+    role: req.user!.role,
+  });
+  res.status(200).json({ data: result });
 };
 
 export default {
-  getAllDonations,
+  createRequest,
+  listRequests,
+  getRequest,
+  updateRequestStatus,
+  listDonations,
+  getDonation,
 };

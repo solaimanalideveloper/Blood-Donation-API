@@ -1,9 +1,32 @@
-import { donorsCollection, type IDonor } from "./donor.model.ts";
+import { donorsCollection } from "./donor.model.ts";
 
-
-const loadAllDonors = async (): Promise<IDonor[]> => {
-  const cursor = donorsCollection.find();
-  return cursor.toArray();
+const loadAllDonors = async () => {
+  const donors = await donorsCollection
+    .aggregate([
+      {
+        $lookup: {
+          from: "users",
+          localField: "userId",
+          foreignField: "_id",
+          as: "user",
+        },
+      },
+      { $unwind: "$user" },
+      { $match: { "user.status": "active", "user.role": "donor" } },
+      {
+        $project: {
+          id: { $toString: "$_id" },
+          bloodGroup: 1,
+          district: 1,
+          upazila: 1,
+          availability: 1,
+          eligibility: 1,
+          _id: 0,
+        },
+      },
+    ])
+    .toArray();
+  return donors;
 };
 
 export default {

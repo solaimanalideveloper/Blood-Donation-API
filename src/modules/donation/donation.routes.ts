@@ -1,13 +1,51 @@
-import express, { Router, type Request, type Response } from "express";
+import { Router } from "express";
+import authenticate from "../../middlewares/auth.ts";
+import rbac from "../../middlewares/rbac.ts";
+import validate from "../../middlewares/validate.ts";
 import donationController from "./donation.controller.ts";
+import {
+  createRequestSchema,
+  donationListQuerySchema,
+  idParamsSchema,
+  requestListQuerySchema,
+  updateStatusSchema,
+} from "./donation.validation.ts";
 
+export const donationRequestsRouter = Router();
 export const donationsRouter = Router();
 
-// donationsRouter.get("/", (req: Request, res: Response) => {
-//   res.send("Donation server is running for Blood Donation API");
-// });
+donationRequestsRouter.use(authenticate);
+donationRequestsRouter.post(
+  "/",
+  rbac(["donor", "recipient"]),
+  validate({ body: createRequestSchema }),
+  donationController.createRequest,
+);
+donationRequestsRouter.get(
+  "/",
+  validate({ query: requestListQuerySchema }),
+  donationController.listRequests,
+);
+donationRequestsRouter.get(
+  "/:id",
+  validate({ params: idParamsSchema }),
+  donationController.getRequest,
+);
+donationRequestsRouter.patch(
+  "/:id/status",
+  rbac(["donor", "recipient", "hospital", "admin"]),
+  validate({ params: idParamsSchema, body: updateStatusSchema }),
+  donationController.updateRequestStatus,
+);
 
-// mount the router on an app
-// app.use("/calendar", donationRouter);
-
-donationsRouter.get("/", donationController.getAllDonations);
+donationsRouter.use(authenticate);
+donationsRouter.get(
+  "/",
+  validate({ query: donationListQuerySchema }),
+  donationController.listDonations,
+);
+donationsRouter.get(
+  "/:id",
+  validate({ params: idParamsSchema }),
+  donationController.getDonation,
+);

@@ -1,0 +1,32 @@
+import type { AccountStatus, UserRole } from "../auth/auth.interface.ts";
+
+export interface UserListFilters {
+  page: number;
+  limit: number;
+  sortBy: "createdAt" | "email" | "role" | "status";
+  sortOrder: "asc" | "desc";
+  role?: UserRole;
+  status?: AccountStatus;
+}
+
+export interface UserRoleStatusUpdate {
+  role?: UserRole;
+  status?: AccountStatus;
+}
+
+export interface ProfileUpdate {
+  bloodGroup?: string;
+  district?: string;
+  upazila?: string;
+  availability?: boolean;
+  eligibility?: boolean;
+  lastDonationDate?: string | null;
+  hospitalName?: string;
+  contact?: string;
+  licenseNumber?: string | null;
+}
+
+export interface PersistedProfileUpdate
+  extends Omit<ProfileUpdate, "lastDonationDate"> {
+  lastDonationDate?: Date | null;
+}

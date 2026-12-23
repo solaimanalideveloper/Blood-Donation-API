@@ -1,0 +1,12 @@
+import { Router } from "express";
+import authenticate from "../../middlewares/auth.js";
+import rbac from "../../middlewares/rbac.js";
+import validate from "../../middlewares/validate.js";
+import fundingController from "./funding.controller.js";
+import { createFundingSchema, fundingIdParamsSchema, fundingListQuerySchema, updateFundingStatusSchema, } from "./funding.validation.js";
+export const fundingRouter = Router();
+fundingRouter.use(authenticate);
+fundingRouter.post("/", rbac(["donor", "recipient", "hospital", "admin"]), validate({ body: createFundingSchema }), fundingController.createFunding);
+fundingRouter.get("/", validate({ query: fundingListQuerySchema }), fundingController.listFunding);
+fundingRouter.get("/:id", validate({ params: fundingIdParamsSchema }), fundingController.getFunding);
+fundingRouter.patch("/:id/status", rbac(["donor", "recipient", "hospital", "admin"]), validate({ params: fundingIdParamsSchema, body: updateFundingStatusSchema }), fundingController.updateFundingStatus);

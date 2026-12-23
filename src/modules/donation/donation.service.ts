@@ -1,12 +1,384 @@
+import { ObjectId, type ClientSession } from "mongodb";
+import { client, db } from "../../config/db.ts";
+import AppError from "../../utils/app-error.ts";
 import {
+  getOwnedHospitalIds,
+  ownsHospitalId,
+} from "../../utils/hospital-access.ts";
+import type {
+  DonationActor,
+  DonationListFilters,
+  DonationRequestStatus,
+  IDonation,
+  IDonationRequest,
+} from "./donation.interface.ts";
+import { canTransition } from "./donation.rules.ts";
+import {
+  appointmentsCollection,
+  donationRequestsCollection,
   donationsCollection,
-  type IDonationRequest,
+  inventoryCollection,
 } from "./donation.model.ts";
 
-const loadAllDonations = async (): Promise<IDonationRequest[]> => {
-  return donationsCollection.find().toArray();
-};
+function objectId(id: string) {
+  return new ObjectId(id);
+}
 
-export default {
-  loadAllDonations,
-};
+async function roleScope(actor: DonationActor) {
+  if (actor.role === "admin") return {};
+  if (actor.role === "donor") return { donorId: objectId(actor.id) };
+  if (actor.role === "recipient") return { recipientId: objectId(actor.id) };
+  return { hospitalId: { $in: await getOwnedHospitalIds(actor.id) } };
+}
+
+async function canAccessRequest(request: IDonationRequest, actor: DonationActor) {
+  if (actor.role === "admin") return true;
+  const directOwner = [request.donorId, request.recipientId, request.hospitalId].some(
+    (id) => id?.toString() === actor.id,
+  );
+  if (directOwner) return true;
+  return (
+    actor.role === "hospital" &&
+    Boolean(request.hospitalId) &&
+    (await ownsHospitalId(actor.id, request.hospitalId!))
+  );
+}
+
+async function actorCanChangeRequest(
+  request: IDonationRequest,
+  nextStatus: DonationRequestStatus,
+  actor: DonationActor,
+) {
+  if (actor.role === "admin") return true;
+  if (
+    (actor.role === "donor" &&
+      request.donorId?.toString() === actor.id &&
+      nextStatus === "canceled") ||
+    (actor.role === "recipient" &&
+      request.recipientId?.toString() === actor.id &&
+      nextStatus === "canceled")
+  ) {
+    return true;
+  }
+  return (
+    actor.role === "hospital" &&
+    Boolean(request.hospitalId) &&
+    (await ownsHospitalId(actor.id, request.hospitalId!)) &&
+    ["inprogress", "done"].includes(nextStatus)
+  );
+}
+
+export async function createRequest(
+  input: {
+    bloodGroup: IDonationRequest["bloodGroup"];
+    district: string;
+    upazila: string;
+    units: number;
+    hospitalId?: string;
+    appointmentId?: string;
+  },
+  actor: DonationActor,
+) {
+  const hospitalId = input.hospitalId ? objectId(input.hospitalId) : null;
+  if (hospitalId) {
+    const approvedHospital = await db.collection("hospitals").findOne({
+      _id: hospitalId,
+      status: "approved",
+    });
+    const hospitalProfile = await db.collection("hospitalProfiles").findOne({
+      userId: hospitalId,
+    });
+    if (!approvedHospital && !hospitalProfile) {
+      throw new AppError(404, "NOT_FOUND", "Approved hospital not found");
+    }
+  }
+
+  const appointmentId = input.appointmentId ? objectId(input.appointmentId) : null;
+  if (appointmentId) {
+    const appointment = await appointmentsCollection.findOne({
+      _id: appointmentId,
+      donorId: objectId(actor.id),
+      status: "scheduled",
+    });
+    if (!appointment || (hospitalId && !appointment.hospitalId.equals(hospitalId))) {
+      throw new AppError(403, "FORBIDDEN", "Appointment is not available for this request");
+    }
+  }
+
+  const now = new Date();
+  const request: IDonationRequest = {
+    donorId: actor.role === "donor" ? objectId(actor.id) : null,
+    recipientId: actor.role === "recipient" ? objectId(actor.id) : null,
+    hospitalId,
+    bloodGroup: input.bloodGroup,
+    district: input.district,
+    upazila: input.upazila,
+    units: input.units,
+    status: "pending",
+    appointmentId,
+    donorSnapshot: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const result = await donationRequestsCollection.insertOne(request);
+  return {
+    id: result.insertedId.toString(),
+    status: request.status,
+    bloodGroup: request.bloodGroup,
+    units: request.units,
+    createdAt: request.createdAt,
+  };
+}
+
+export async function getRequests(filters: DonationListFilters, actor: DonationActor) {
+  const query = {
+    ...(await roleScope(actor)),
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.bloodGroup ? { bloodGroup: filters.bloodGroup } : {}),
+    ...(filters.district ? { district: filters.district } : {}),
+    ...(filters.upazila ? { upazila: filters.upazila } : {}),
+  };
+  const [requests, total] = await Promise.all([
+    donationRequestsCollection
+      .find(query)
+      .sort({ [filters.sortBy]: filters.sortOrder === "asc" ? 1 : -1 })
+      .skip((filters.page - 1) * filters.limit)
+      .limit(filters.limit)
+      .toArray(),
+    donationRequestsCollection.countDocuments(query),
+  ]);
+  return {
+    data: requests.map((request) => ({ ...request, id: request._id?.toString() })),
+    meta: {
+      page: filters.page,
+      limit: filters.limit,
+      total,
+      totalPages: Math.ceil(total / filters.limit),
+    },
+  };
+}
+
+export async function getRequestById(id: string, actor: DonationActor) {
+  const request = await donationRequestsCollection.findOne({ _id: objectId(id) });
+  if (!request) throw new AppError(404, "NOT_FOUND", "Donation request not found");
+  if (!(await canAccessRequest(request, actor))) {
+    throw new AppError(403, "FORBIDDEN", "You cannot access this donation request");
+  }
+  return { ...request, id: request._id.toString() };
+}
+
+async function createDonationForRequest(
+  request: IDonationRequest,
+  session: ClientSession,
+) {
+  if (!request.donorId || !request.hospitalId) {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      "A donor and hospital must be assigned before completing this request",
+    );
+  }
+
+  const [user, profile] = await Promise.all([
+    db.collection("users").findOne({ _id: request.donorId }, { session }),
+    db.collection("donorProfiles").findOne({ userId: request.donorId }, { session }),
+  ]);
+  if (!user || !profile) {
+    throw new AppError(409, "CONFLICT", "The donor profile is incomplete");
+  }
+  if (
+    !profile.bloodGroup ||
+    !profile.district ||
+    !profile.upazila
+  ) {
+    throw new AppError(409, "CONFLICT", "The donor must complete their profile first");
+  }
+
+  const now = new Date();
+  const donorSnapshot = {
+    donorId: request.donorId,
+    name: user.name ?? "",
+    email: user.email,
+    bloodGroup: profile.bloodGroup,
+    district: profile.district,
+    upazila: profile.upazila,
+    phone: profile.phone ?? null,
+    capturedAt: now,
+  };
+  const donation: IDonation = {
+    requestId: request._id!,
+    donorId: request.donorId,
+    hospitalId: request.hospitalId,
+    bloodGroup: request.bloodGroup,
+    units: request.units,
+    donationDate: now,
+    donorInfo: {
+      donorId: request.donorId,
+      name: donorSnapshot.name,
+      bloodGroup: donorSnapshot.bloodGroup,
+      district: donorSnapshot.district,
+      upazila: donorSnapshot.upazila,
+      contact: donorSnapshot.phone,
+    },
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  return { donorSnapshot, donation };
+}
+
+export async function updateRequestStatus(
+  id: string,
+  nextStatus: DonationRequestStatus,
+  actor: DonationActor,
+) {
+  const session = client.startSession();
+  const result = { updated: null as IDonationRequest | null };
+
+  try {
+    await session.withTransaction(async () => {
+      const request = await donationRequestsCollection.findOne(
+        { _id: objectId(id) },
+        { session },
+      );
+      if (!request) throw new AppError(404, "NOT_FOUND", "Donation request not found");
+      if (!(await actorCanChangeRequest(request, nextStatus, actor))) {
+        throw new AppError(403, "FORBIDDEN", "You cannot change this request status");
+      }
+      if (!canTransition(request.status, nextStatus)) {
+        throw new AppError(409, "CONFLICT", "Invalid donation request status transition");
+      }
+
+      let donorSnapshot = request.donorSnapshot;
+      if (nextStatus === "done") {
+        if (!request.hospitalId) {
+          throw new AppError(409, "CONFLICT", "Assign a hospital before completing the request");
+        }
+
+        const inventoryUpdate = await inventoryCollection.updateOne(
+          {
+            hospitalId: request.hospitalId,
+            bloodGroup: request.bloodGroup,
+            units: { $gte: request.units },
+          },
+          [
+            {
+              $set: {
+                units: { $subtract: ["$units", request.units] },
+                updatedAt: "$$NOW",
+              },
+            },
+            {
+              $set: {
+                lowStockFlag: { $lte: ["$units", "$lowStockThreshold"] },
+              },
+            },
+          ],
+          { session },
+        );
+        if (inventoryUpdate.matchedCount !== 1) {
+          throw new AppError(409, "CONFLICT", "Insufficient blood inventory");
+        }
+
+        const snapshot = await createDonationForRequest(request, session);
+        donorSnapshot = snapshot.donorSnapshot;
+        await donationsCollection.insertOne(snapshot.donation, { session });
+
+        if (request.appointmentId) {
+          await appointmentsCollection.updateOne(
+            { _id: request.appointmentId },
+            { $set: { status: "completed", updatedAt: new Date() } },
+            { session },
+          );
+        }
+      }
+
+      const updateResult = await donationRequestsCollection.findOneAndUpdate(
+        { _id: request._id, status: request.status },
+        {
+          $set: {
+            status: nextStatus,
+            donorSnapshot,
+            updatedAt: new Date(),
+          },
+        },
+        { returnDocument: "after", session },
+      );
+      if (!updateResult) {
+        throw new AppError(409, "CONFLICT", "Donation request changed; try again");
+      }
+      result.updated = updateResult;
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  if (!result.updated) {
+    throw new AppError(409, "CONFLICT", "Donation request was not updated");
+  }
+  return {
+    id: result.updated._id!.toString(),
+    status: result.updated.status,
+    updatedAt: result.updated.updatedAt,
+  };
+}
+
+export async function getDonations(
+  filters: DonationListFilters,
+  actor: DonationActor,
+) {
+  const query: Record<string, unknown> = {};
+  if (actor.role === "donor") query.donorId = objectId(actor.id);
+  if (actor.role === "hospital") {
+    query.hospitalId = { $in: await getOwnedHospitalIds(actor.id) };
+  }
+  if (actor.role === "recipient") {
+    const requestIds = await donationRequestsCollection
+      .find({ recipientId: objectId(actor.id) }, { projection: { _id: 1 } })
+      .toArray();
+    query.requestId = { $in: requestIds.map((request) => request._id) };
+  }
+  if (filters.donorId && actor.role === "admin") query.donorId = objectId(filters.donorId);
+  if (filters.hospitalId && actor.role === "admin") {
+    query.hospitalId = objectId(filters.hospitalId);
+  }
+  if (filters.bloodGroup) query.bloodGroup = filters.bloodGroup;
+  query.requestId = query.requestId ?? { $exists: true };
+
+  const [donations, total] = await Promise.all([
+    donationsCollection
+      .find(query)
+      .sort({ [filters.sortBy]: filters.sortOrder === "asc" ? 1 : -1 })
+      .skip((filters.page - 1) * filters.limit)
+      .limit(filters.limit)
+      .toArray(),
+    donationsCollection.countDocuments(query),
+  ]);
+  return {
+    data: donations.map((donation) => ({ ...donation, id: donation._id?.toString() })),
+    meta: {
+      page: filters.page,
+      limit: filters.limit,
+      total,
+      totalPages: Math.ceil(total / filters.limit),
+    },
+  };
+}
+
+export async function getDonationById(id: string, actor: DonationActor) {
+  const donation = await donationsCollection.findOne({
+    _id: objectId(id),
+    requestId: { $exists: true },
+  });
+  if (!donation) throw new AppError(404, "NOT_FOUND", "Donation not found");
+  const ownsDonation =
+    actor.role === "admin" ||
+    donation.donorId.toString() === actor.id ||
+    (actor.role === "hospital" &&
+      (await ownsHospitalId(actor.id, donation.hospitalId)));
+  if (!ownsDonation) {
+    throw new AppError(403, "FORBIDDEN", "You cannot access this donation");
+  }
+  return { ...donation, id: donation._id!.toString() };
+}

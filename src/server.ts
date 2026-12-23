@@ -1,6 +1,22 @@
-import app from "./app.ts";
-import { connectToMongoDB } from "./config/db.ts";
+import { connectToMongoDB, disconnectFromMongoDB } from "./config/db.ts";
+import { ensureDatabaseIndexes } from "./config/indexes.ts";
+import { env } from "./config/env.ts";
 
-app.listen(5000, () => {
-  connectToMongoDB();
+async function startServer() {
+  await connectToMongoDB();
+  await ensureDatabaseIndexes();
+  const { default: app } = await import("./app.ts");
+  app.listen(env.PORT, () => {
+    console.log(`Blood Donation API listening on port ${env.PORT}`);
+  });
+}
+
+startServer().catch(async (error: unknown) => {
+  console.error("Failed to start API server", error);
+  try {
+    await disconnectFromMongoDB();
+  } catch (disconnectError) {
+    console.error("Failed to close MongoDB after startup failure", disconnectError);
+  }
+  process.exitCode = 1;
 });

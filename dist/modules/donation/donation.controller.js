@@ -1,0 +1,54 @@
+import * as donationService from "./donation.service.js";
+import { donationListQuerySchema, idParamsSchema, requestListQuerySchema, } from "./donation.validation.js";
+const createRequest = async (req, res) => {
+    const data = await donationService.createRequest(req.body, {
+        id: req.user.id,
+        role: req.user.role,
+    });
+    res.status(201).json({ data });
+};
+const listRequests = async (req, res) => {
+    const filters = requestListQuerySchema.parse(req.query);
+    const result = await donationService.getRequests(filters, {
+        id: req.user.id,
+        role: req.user.role,
+    });
+    res.status(200).json(result);
+};
+const getRequest = async (req, res) => {
+    const { id } = idParamsSchema.parse(req.params);
+    const result = await donationService.getRequestById(id, {
+        id: req.user.id,
+        role: req.user.role,
+    });
+    res.status(200).json({ data: result });
+};
+const updateRequestStatus = async (req, res) => {
+    const { id } = idParamsSchema.parse(req.params);
+    const result = await donationService.updateRequestStatus(id, req.body.status, { id: req.user.id, role: req.user.role });
+    res.status(200).json({ data: result });
+};
+const listDonations = async (req, res) => {
+    const filters = donationListQuerySchema.parse(req.query);
+    const result = await donationService.getDonations(filters, {
+        id: req.user.id,
+        role: req.user.role,
+    });
+    res.status(200).json(result);
+};
+const getDonation = async (req, res) => {
+    const { id } = idParamsSchema.parse(req.params);
+    const result = await donationService.getDonationById(id, {
+        id: req.user.id,
+        role: req.user.role,
+    });
+    res.status(200).json({ data: result });
+};
+export default {
+    createRequest,
+    listRequests,
+    getRequest,
+    updateRequestStatus,
+    listDonations,
+    getDonation,
+};

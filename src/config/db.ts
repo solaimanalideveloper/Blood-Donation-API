@@ -1,18 +1,12 @@
 import { MongoClient } from "mongodb";
-import "dotenv/config";
+import { getMongoUri } from "./env.ts";
 
-const client = new MongoClient(
-  `mongodb+srv://${process.env.MONGODB_USER_NAME}:${process.env.MONGODB_PASSWORD}@cluster0.mtgx6h3.mongodb.net/`,
-);
+export const client = new MongoClient(getMongoUri());
 
 export async function connectToMongoDB() {
-  try {
-    await client.connect();
-    console.log("You successfully connected to MongoDB!");
-    return client;
-  } catch (err) {
-    console.dir(err);
-  }
+  await client.connect();
+  console.log("Connected to MongoDB");
+  return client;
 }
 
 export const db = client.db("Blood-Donation-API");

@@ -1,0 +1,98 @@
+import AppError from "../../utils/app-error.js";
+import { createProfileStub } from "../auth/auth.model.js";
+import * as userModel from "./user.model.js";
+export async function getMyProfile(userId, role) {
+    const user = await userModel.findUserById(userId);
+    if (!user)
+        throw new AppError(404, "NOT_FOUND", "User not found");
+    const profile = await userModel.findProfile(userId, role);
+    return {
+        id: user._id.toString(),
+        email: user.email,
+        name: user.name ?? null,
+        role: user.role,
+        status: user.status,
+        profile,
+    };
+}
+export async function updateMyProfile(userId, role, updates) {
+    const allowedFields = {
+        donor: [
+            "bloodGroup",
+            "district",
+            "upazila",
+            "availability",
+            "eligibility",
+            "lastDonationDate",
+        ],
+        recipient: ["bloodGroup", "district", "upazila"],
+        hospital: ["hospitalName", "district", "upazila", "contact", "licenseNumber"],
+        admin: [],
+    };
+    if (Object.keys(updates).some((field) => !allowedFields[role].some((allowedField) => allowedField === field))) {
+        throw new AppError(400, "VALIDATION_ERROR", "These fields cannot be changed for this role");
+    }
+    const { lastDonationDate, ...otherUpdates } = updates;
+    const profileUpdates = {
+        ...otherUpdates,
+        ...(lastDonationDate !== undefined
+            ? {
+                lastDonationDate: lastDonationDate
+                    ? new Date(`${lastDonationDate}T00:00:00.000Z`)
+                    : null,
+            }
+            : {}),
+    };
+    const updated = await userModel.updateProfile(userId, role, profileUpdates);
+    if (!updated)
+        throw new AppError(404, "NOT_FOUND", "Profile not found");
+    return { id: userId, updatedFields: updates };
+}
+export async function getUsers(filters) {
+    const { users, total } = await userModel.listUsers(filters);
+    return {
+        data: users.map((user) => ({
+            id: user._id.toString(),
+            email: user.email,
+            name: user.name ?? null,
+            role: user.role,
+            status: user.status,
+            createdAt: user.createdAt,
+        })),
+        meta: {
+            page: filters.page,
+            limit: filters.limit,
+            total,
+            totalPages: Math.ceil(total / filters.limit),
+        },
+    };
+}
+export async function updateUser(targetId, actorId, updates) {
+    if (targetId === actorId && updates.status === "blocked") {
+        throw new AppError(409, "CONFLICT", "An admin cannot block their own account");
+    }
+    const updatedUser = await userModel.updateUser(targetId, updates);
+    if (!updatedUser)
+        throw new AppError(404, "NOT_FOUND", "User not found");
+    if (updates.role && updates.role !== "admin") {
+        await createProfileStub(targetId, updates.role);
+    }
+    await userModel.recordAdminAction(actorId, "user.updated", targetId, updates);
+    return {
+        id: updatedUser._id.toString(),
+        role: updatedUser.role,
+        status: updatedUser.status,
+    };
+}
+export async function deactivateUser(targetId, actorId) {
+    if (targetId === actorId) {
+        throw new AppError(409, "CONFLICT", "An admin cannot deactivate their own account");
+    }
+    const user = await userModel.updateUser(targetId, { status: "blocked" });
+    if (!user)
+        throw new AppError(404, "NOT_FOUND", "User not found");
+    await userModel.recordAdminAction(actorId, "user.deactivated", targetId, {
+        status: "blocked",
+    });
+    return { message: "User deactivated" };
+}
