@@ -5,6 +5,6 @@ import { donationsRouter } from "../modules/donation/donation.routes.ts";
 const router = Router();
 
 router.use('/donor', donorsRouter);
-router.use('/donation', donationsRouter);
+router.use('/donations', donationsRouter);
 
 export default router;
