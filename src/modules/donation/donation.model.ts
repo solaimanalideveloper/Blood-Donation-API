@@ -1,4 +1,4 @@
-// import type { TBloodGroup } from "./donor.model"; // path apnar folder onujayi thik korun
+import { db } from "../../config/db.ts";
 
 export type TDonationStatus = "pending" | "inprogress" | "done" | "canceled";
 
@@ -21,7 +21,7 @@ export interface IDonationRequest {
   recipientUpazila: string;
   hospitalName: string;
   fullAddress: string;
-//   bloodGroup: TBloodGroup;
+  //   bloodGroup: TBloodGroup;
   donationDate: string; // YYYY-MM-DD
   donationTime: string; // HH:mm
   requestMessage: string;
@@ -30,3 +30,5 @@ export interface IDonationRequest {
   donorName: string | null;
   donorEmail: string | null;
 }
+
+export const donationsCollection = db.collection<IDonationRequest[]>("donations");

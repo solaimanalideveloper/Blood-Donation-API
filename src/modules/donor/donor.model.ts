@@ -1,3 +1,5 @@
+import { db } from "../../config/db.ts";
+
 export type TBloodGroup =
   | "A+"
   | "A-"
@@ -25,3 +27,5 @@ export interface IDonor {
   isAvailable: boolean;
   lastDonationDate: string | null; // null = kokhono donate koreni
 }
+
+export const donorsCollection = db.collection<IDonor[]>("donors");
