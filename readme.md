@@ -1,6 +1,6 @@
 # Blood Donation API
 
-এটি ব্লাড ডোনেশন Assignment-এর REST API server। নিচের সব endpoint `app/v1` না হয়ে বাস্তব ভিত্তি হলো `/api/v1` দিয়ে শুরু হবে।
+এটি ব্লাড ডোনেশন Assignment-এর REST API server। সব API endpoint `http://localhost:5000/api/v1` দিয়ে শুরু হবে।
 
 ## API ব্যবহার বিধি
 
@@ -30,6 +30,91 @@
   ```
 - Authentication-protected endpoint-এ browser session cookie বা Better Auth session header পাঠাতে হবে।
 - `admin`, `donor`, `recipient`, `hospital` role অনুযায়ী কিছু endpoint সীমিত।
+
+---
+
+## সব API-এর সম্পূর্ণ URL
+
+নিচের URL-গুলো local server-এর জন্য। `:id` এবং `:sessionId`-এর জায়গায় প্রকৃত ID বা session ID বসান। Request body ও permission-এর বিস্তারিত পরের API বিভাগগুলোতে দেওয়া আছে।
+
+### Authentication
+
+- `POST http://localhost:5000/api/v1/auth/sign-up`
+- `POST http://localhost:5000/api/v1/auth/sign-in`
+- `POST http://localhost:5000/api/v1/auth/sign-out`
+- `POST http://localhost:5000/api/v1/auth/password-reset`
+- `GET http://localhost:5000/api/v1/auth/me`
+
+### Users
+
+- `GET http://localhost:5000/api/v1/users/me`
+- `PATCH http://localhost:5000/api/v1/users/me`
+- `GET http://localhost:5000/api/v1/users`
+- `PATCH http://localhost:5000/api/v1/users/:id`
+- `DELETE http://localhost:5000/api/v1/users/:id`
+
+### Donors
+
+- `GET http://localhost:5000/api/v1/donors`
+- `GET http://localhost:5000/api/v1/donors/search`
+
+### Donation requests
+
+- `POST http://localhost:5000/api/v1/donation-requests`
+- `GET http://localhost:5000/api/v1/donation-requests`
+- `GET http://localhost:5000/api/v1/donation-requests/:id`
+- `PATCH http://localhost:5000/api/v1/donation-requests/:id/status`
+
+### Donations
+
+- `GET http://localhost:5000/api/v1/donations`
+- `GET http://localhost:5000/api/v1/donations/:id`
+
+### Hospitals
+
+- `GET http://localhost:5000/api/v1/hospitals`
+- `POST http://localhost:5000/api/v1/hospitals`
+- `PATCH http://localhost:5000/api/v1/hospitals/:id/status`
+
+### Dashboard
+
+- `GET http://localhost:5000/api/v1/dashboard/stats`
+- `GET http://localhost:5000/api/v1/dashboard/inventory-summary`
+
+### Funding
+
+- `POST http://localhost:5000/api/v1/funding`
+- `GET http://localhost:5000/api/v1/funding`
+- `GET http://localhost:5000/api/v1/funding/:id`
+- `PATCH http://localhost:5000/api/v1/funding/:id/status`
+
+### Payments এবং Stripe webhook
+
+- `POST http://localhost:5000/api/v1/payments/checkout`
+- `GET http://localhost:5000/api/v1/payments/:sessionId`
+- `POST http://localhost:5000/api/v1/webhooks/stripe`
+
+### Contact
+
+- `POST http://localhost:5000/api/v1/contact`
+- `GET http://localhost:5000/api/v1/contact`
+- `PATCH http://localhost:5000/api/v1/contact/:id/status`
+
+### Chatbot
+
+- `POST http://localhost:5000/api/v1/chatbot/message`
+
+### Inventory
+
+- `GET http://localhost:5000/api/v1/inventory`
+- `POST http://localhost:5000/api/v1/inventory`
+- `PATCH http://localhost:5000/api/v1/inventory/:id`
+
+### Appointments
+
+- `GET http://localhost:5000/api/v1/appointments`
+- `POST http://localhost:5000/api/v1/appointments`
+- `PATCH http://localhost:5000/api/v1/appointments/:id/status`
 
 ---
 
