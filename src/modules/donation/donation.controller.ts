@@ -16,6 +16,11 @@ const createRequest = async (req: Request, res: Response) => {
 
 const listRequests = async (req: Request, res: Response) => {
   const filters = requestListQuerySchema.parse(req.query);
+  if (!req.user) {
+    const result = await donationService.getPublicPendingRequests(filters);
+    res.status(200).json(result);
+    return;
+  }
   const result = await donationService.getRequests(filters, {
     id: req.user!.id,
     role: req.user!.role,

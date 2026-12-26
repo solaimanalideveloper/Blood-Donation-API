@@ -1,4 +1,4 @@
-import { ObjectId, type ClientSession } from "mongodb";
+import { ObjectId, type ClientSession, type Filter } from "mongodb";
 import { client, db } from "../../config/db.ts";
 import AppError from "../../utils/app-error.ts";
 import {
@@ -13,6 +13,7 @@ import type {
   IDonationRequest,
 } from "./donation.interface.ts";
 import { canTransition } from "./donation.rules.ts";
+import { toPublicDonationRequest } from "./donation.public.ts";
 import {
   appointmentsCollection,
   donationRequestsCollection,
@@ -150,6 +151,42 @@ export async function getRequests(filters: DonationListFilters, actor: DonationA
   ]);
   return {
     data: requests.map((request) => ({ ...request, id: request._id?.toString() })),
+    meta: {
+      page: filters.page,
+      limit: filters.limit,
+      total,
+      totalPages: Math.ceil(total / filters.limit),
+    },
+  };
+}
+
+export async function getPublicPendingRequests(filters: DonationListFilters) {
+  const query: Filter<IDonationRequest> = {
+    status: "pending",
+    ...(filters.bloodGroup ? { bloodGroup: filters.bloodGroup } : {}),
+    ...(filters.district ? { district: filters.district } : {}),
+    ...(filters.upazila ? { upazila: filters.upazila } : {}),
+  };
+  const [requests, total] = await Promise.all([
+    donationRequestsCollection
+      .find(query, {
+        projection: {
+          bloodGroup: 1,
+          district: 1,
+          upazila: 1,
+          units: 1,
+          createdAt: 1,
+        },
+      })
+      .sort({ [filters.sortBy]: filters.sortOrder === "asc" ? 1 : -1 })
+      .skip((filters.page - 1) * filters.limit)
+      .limit(filters.limit)
+      .toArray(),
+    donationRequestsCollection.countDocuments(query),
+  ]);
+
+  return {
+    data: requests.map(toPublicDonationRequest),
     meta: {
       page: filters.page,
       limit: filters.limit,

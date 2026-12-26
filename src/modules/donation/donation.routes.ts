@@ -1,5 +1,6 @@
 import { Router } from "express";
 import authenticate from "../../middlewares/auth.ts";
+import optionalAuth from "../../middlewares/optional-auth.ts";
 import rbac from "../../middlewares/rbac.ts";
 import validate from "../../middlewares/validate.ts";
 import donationController from "./donation.controller.ts";
@@ -14,25 +15,28 @@ import {
 export const donationRequestsRouter = Router();
 export const donationsRouter = Router();
 
-donationRequestsRouter.use(authenticate);
 donationRequestsRouter.post(
   "/",
+  authenticate,
   rbac(["donor", "recipient"]),
   validate({ body: createRequestSchema }),
   donationController.createRequest,
 );
 donationRequestsRouter.get(
   "/",
+  optionalAuth,
   validate({ query: requestListQuerySchema }),
   donationController.listRequests,
 );
 donationRequestsRouter.get(
   "/:id",
+  authenticate,
   validate({ params: idParamsSchema }),
   donationController.getRequest,
 );
 donationRequestsRouter.patch(
   "/:id/status",
+  authenticate,
   rbac(["donor", "recipient", "hospital", "admin"]),
   validate({ params: idParamsSchema, body: updateStatusSchema }),
   donationController.updateRequestStatus,

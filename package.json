@@ -9,7 +9,7 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "seed:admin": "tsx src/scripts/seed-admin.ts",
-    "test": "tsx --test src/modules/chatbot/chatbot.service.test.ts src/modules/donation/donation.rules.test.ts"
+    "test": "tsx --test src/modules/chatbot/chatbot.service.test.ts src/modules/donation/donation.rules.test.ts src/modules/donation/donation.public.test.ts"
   },
   "keywords": [],
   "author": "",
