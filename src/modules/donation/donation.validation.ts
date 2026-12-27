@@ -19,6 +19,14 @@ export const requestStatusSchema = z.enum([
   "canceled",
 ]);
 
+const contactNumberSchema = z
+  .string()
+  .trim()
+  .transform((value) =>
+    value.replace(/[০-৯]/g, (digit) => String("০১২৩৪৫৬৭৮৯".indexOf(digit))),
+  )
+  .pipe(z.string().regex(/^\+?[0-9][0-9 ()-]{6,29}$/));
+
 const pagination = {
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(50).default(10),
@@ -33,7 +41,7 @@ export const createRequestSchema = z.object({
   upazila: z.string().trim().min(1).max(100),
   units: z.number().int().positive(),
   recipientName: z.string().trim().min(1).max(150).optional(),
-  contactNumber: z.string().trim().regex(/^[+0-9 ()-]{7,30}$/),
+  contactNumber: contactNumberSchema,
   hospitalName: z.string().trim().min(1).max(200).optional(),
   address: z.string().trim().min(1).max(500).optional(),
   donationDate: z.string().date().optional(),
@@ -51,7 +59,7 @@ export const updateRequestSchema = z
     upazila: z.string().trim().min(1).max(100).optional(),
     units: z.number().int().positive().optional(),
     recipientName: z.string().trim().min(1).max(150).optional(),
-    contactNumber: z.string().trim().regex(/^[+0-9 ()-]{7,30}$/).optional(),
+    contactNumber: contactNumberSchema.optional(),
     hospitalName: z.string().trim().min(1).max(200).optional(),
     address: z.string().trim().min(1).max(500).optional(),
     donationDate: z.string().date().optional(),
