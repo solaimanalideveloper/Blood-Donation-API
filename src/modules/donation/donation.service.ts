@@ -8,6 +8,7 @@ import {
 import type {
   DonationActor,
   DonationListFilters,
+  DonationRequestUpdate,
   DonationRequestStatus,
   IDonation,
   IDonationRequest,
@@ -75,6 +76,12 @@ export async function createRequest(
     district: string;
     upazila: string;
     units: number;
+    recipientName?: string;
+    hospitalName?: string;
+    address?: string;
+    donationDate?: string;
+    donationTime?: string;
+    requestMessage?: string;
     hospitalId?: string;
     appointmentId?: string;
   },
@@ -115,6 +122,12 @@ export async function createRequest(
     district: input.district,
     upazila: input.upazila,
     units: input.units,
+    ...(input.recipientName ? { recipientName: input.recipientName } : {}),
+    ...(input.hospitalName ? { hospitalName: input.hospitalName } : {}),
+    ...(input.address ? { address: input.address } : {}),
+    ...(input.donationDate ? { donationDate: input.donationDate } : {}),
+    ...(input.donationTime ? { donationTime: input.donationTime } : {}),
+    ...(input.requestMessage ? { requestMessage: input.requestMessage } : {}),
     status: "pending",
     appointmentId,
     donorSnapshot: null,
@@ -130,6 +143,40 @@ export async function createRequest(
     units: request.units,
     createdAt: request.createdAt,
   };
+}
+
+export async function updateRequest(
+  id: string,
+  updates: DonationRequestUpdate,
+  actor: DonationActor,
+) {
+  const request = await donationRequestsCollection.findOne({ _id: objectId(id) });
+  if (!request) throw new AppError(404, "NOT_FOUND", "Donation request not found");
+
+  const isOwner =
+    actor.role === "admin" ||
+    (actor.role === "donor" && request.donorId?.toString() === actor.id) ||
+    (actor.role === "recipient" && request.recipientId?.toString() === actor.id);
+  if (!isOwner) {
+    throw new AppError(403, "FORBIDDEN", "You cannot update this donation request");
+  }
+  if (request.status !== "pending") {
+    throw new AppError(409, "CONFLICT", "Only pending donation requests can be updated");
+  }
+
+  const filter: Filter<IDonationRequest> = { _id: request._id, status: "pending" };
+  if (actor.role === "donor") filter.donorId = objectId(actor.id);
+  if (actor.role === "recipient") filter.recipientId = objectId(actor.id);
+
+  const updated = await donationRequestsCollection.findOneAndUpdate(
+    filter,
+    { $set: { ...updates, updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+  if (!updated) {
+    throw new AppError(409, "CONFLICT", "Donation request changed; try again");
+  }
+  return { ...updated, id: updated._id!.toString() };
 }
 
 export async function getRequests(filters: DonationListFilters, actor: DonationActor) {

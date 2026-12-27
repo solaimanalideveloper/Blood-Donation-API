@@ -31,9 +31,31 @@ export const createRequestSchema = z.object({
   district: z.string().trim().min(1).max(100),
   upazila: z.string().trim().min(1).max(100),
   units: z.number().int().positive(),
+  recipientName: z.string().trim().min(1).max(150).optional(),
+  hospitalName: z.string().trim().min(1).max(200).optional(),
+  address: z.string().trim().min(1).max(500).optional(),
+  donationDate: z.string().date().optional(),
+  donationTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  requestMessage: z.string().trim().min(1).max(1000).optional(),
   hospitalId: z.string().refine(ObjectId.isValid).optional(),
   appointmentId: z.string().refine(ObjectId.isValid).optional(),
 });
+
+export const updateRequestSchema = z
+  .object({
+    bloodGroup: bloodGroupSchema.optional(),
+    district: z.string().trim().min(1).max(100).optional(),
+    upazila: z.string().trim().min(1).max(100).optional(),
+    units: z.number().int().positive().optional(),
+    recipientName: z.string().trim().min(1).max(150).optional(),
+    hospitalName: z.string().trim().min(1).max(200).optional(),
+    address: z.string().trim().min(1).max(500).optional(),
+    donationDate: z.string().date().optional(),
+    donationTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+    requestMessage: z.string().trim().min(1).max(1000).optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, "At least one field is required");
 
 export const requestListQuerySchema = z.object({
   ...pagination,

@@ -9,6 +9,7 @@ import {
   donationListQuerySchema,
   idParamsSchema,
   requestListQuerySchema,
+  updateRequestSchema,
   updateStatusSchema,
 } from "./donation.validation.ts";
 
@@ -21,6 +22,13 @@ donationRequestsRouter.post(
   rbac(["donor", "recipient"]),
   validate({ body: createRequestSchema }),
   donationController.createRequest,
+);
+donationRequestsRouter.patch(
+  "/:id",
+  authenticate,
+  rbac(["donor", "recipient", "admin"]),
+  validate({ params: idParamsSchema, body: updateRequestSchema }),
+  donationController.updateRequest,
 );
 donationRequestsRouter.get(
   "/",

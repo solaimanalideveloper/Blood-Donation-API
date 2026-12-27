@@ -13,12 +13,34 @@ export interface IDonationRequest {
   district: string;
   upazila: string;
   units: number;
+  recipientName?: string;
+  hospitalName?: string;
+  address?: string;
+  donationDate?: string;
+  donationTime?: string;
+  requestMessage?: string;
   status: DonationRequestStatus;
   appointmentId: ObjectId | null;
   donorSnapshot: DonorSnapshot | null;
   createdAt: Date;
   updatedAt: Date;
 }
+
+export type DonationRequestUpdate = Partial<
+  Pick<
+    IDonationRequest,
+    | "bloodGroup"
+    | "district"
+    | "upazila"
+    | "units"
+    | "recipientName"
+    | "hospitalName"
+    | "address"
+    | "donationDate"
+    | "donationTime"
+    | "requestMessage"
+  >
+>;
 
 export interface DonorSnapshot {
   donorId: ObjectId;

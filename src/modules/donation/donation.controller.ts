@@ -14,6 +14,15 @@ const createRequest = async (req: Request, res: Response) => {
   res.status(201).json({ data });
 };
 
+const updateRequest = async (req: Request, res: Response) => {
+  const { id } = idParamsSchema.parse(req.params);
+  const result = await donationService.updateRequest(id, req.body, {
+    id: req.user!.id,
+    role: req.user!.role,
+  });
+  res.status(200).json({ data: result, message: "Donation request updated" });
+};
+
 const listRequests = async (req: Request, res: Response) => {
   const filters = requestListQuerySchema.parse(req.query);
   if (!req.user) {
@@ -76,6 +85,7 @@ const getDonation = async (req: Request, res: Response) => {
 
 export default {
   createRequest,
+  updateRequest,
   listRequests,
   getRequest,
   updateRequestStatus,
