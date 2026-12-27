@@ -9,6 +9,9 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "seed:admin": "tsx src/scripts/seed-admin.ts",
+    "import:hospitals": "tsx src/scripts/import-hospitals.ts --dry-run",
+    "import:hospitals:dry": "tsx src/scripts/import-hospitals.ts --dry-run",
+    "import:hospitals:actual": "tsx src/scripts/import-hospitals.ts --actual",
     "test": "tsx --test src/modules/chatbot/chatbot.service.test.ts src/modules/donation/donation.rules.test.ts src/modules/donation/donation.public.test.ts"
   },
   "keywords": [],

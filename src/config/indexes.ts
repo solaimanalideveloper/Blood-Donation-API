@@ -33,6 +33,9 @@ export async function ensureDatabaseIndexes() {
       { upazilaId: 1, nameNormalized: 1 },
       { unique: true, sparse: true },
     ),
+    db.collection("hospitals").createIndex({ sourceRecordId: 1 }, { unique: true, sparse: true }),
+    db.collection("hospitals").createIndex({ verificationStatus: 1, createdAt: -1 }),
+    db.collection("hospitalReports").createIndex({ status: 1, createdAt: -1 }),
     db.collection("hospitals").createIndex({ status: 1 }),
     db.collection("auditLogs").createIndex({ actorId: 1, createdAt: -1 }),
     db

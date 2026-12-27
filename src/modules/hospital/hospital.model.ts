@@ -3,6 +3,7 @@ import { db } from "../../config/db.ts";
 import type {
   HospitalListFilters,
   HospitalStatus,
+  HospitalType,
   IHospital,
 } from "./hospital.interface.ts";
 
@@ -14,20 +15,42 @@ export async function listHospitals(filters: HospitalListFilters) {
     districtId?: string;
     upazilaId?: string;
     status?: HospitalStatus;
+    verificationStatus?: HospitalStatus;
+    hospitalType?: HospitalType;
+    nameNormalized?: RegExp;
+    $or?: Array<Record<string, unknown>>;
   } = {};
   if (filters.divisionId) query.divisionId = filters.divisionId;
   if (filters.districtId) query.districtId = filters.districtId;
   if (filters.upazilaId) query.upazilaId = filters.upazilaId;
-  if (filters.status !== "all") query.status = filters.status;
+  if (filters.hospitalType) query.hospitalType = filters.hospitalType;
+  if (filters.search) query.nameNormalized = new RegExp(filters.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+  if (filters.status !== "all") {
+    query.$or = [
+      { verificationStatus: filters.status },
+      { verificationStatus: { $exists: false }, status: filters.status },
+    ] as never;
+  }
 
   const [data, total] = await Promise.all([
     hospitalsCollection
       .find(query, {
         projection: {
           name: 1,
+          nameBn: 1,
+          hospitalType: 1,
           divisionId: 1,
           districtId: 1,
           upazilaId: 1,
+          address: 1,
+          phone: 1,
+          emergencyAvailable: 1,
+          icuAvailable: 1,
+          ambulanceAvailable: 1,
+          verificationStatus: 1,
+          source: 1,
+          submittedBy: 1,
+          verifiedBy: 1,
           status: 1,
           createdAt: 1,
         },
@@ -84,4 +107,31 @@ export async function recordHospitalAction(
     targetId: hospitalId,
     createdAt: new Date(),
   });
+}
+
+export async function findHospitalById(id: string) {
+  return hospitalsCollection.findOne({ _id: new ObjectId(id) });
+}
+
+export async function updateHospital(id: string, update: Partial<IHospital>) {
+  await hospitalsCollection.updateOne(
+    { _id: new ObjectId(id) },
+    { $set: { ...update, updatedAt: new Date() } },
+  );
+  return findHospitalById(id);
+}
+
+export async function deleteHospital(id: string) {
+  return hospitalsCollection.deleteOne({ _id: new ObjectId(id) });
+}
+
+export async function findDuplicateHospitals() {
+  return hospitalsCollection
+    .aggregate([
+      { $match: { nameNormalized: { $exists: true } } },
+      { $group: { _id: { upazilaId: "$upazilaId", nameNormalized: "$nameNormalized" }, count: { $sum: 1 }, ids: { $push: "$_id" } } },
+      { $match: { count: { $gt: 1 } } },
+      { $sort: { count: -1 } },
+    ])
+    .toArray();
 }

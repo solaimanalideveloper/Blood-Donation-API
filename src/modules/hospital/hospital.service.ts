@@ -1,5 +1,7 @@
 import { ObjectId } from "mongodb";
+import { db } from "../../config/db.ts";
 import AppError from "../../utils/app-error.ts";
+import { validateHospitalLocation } from "../../config/bangladesh-location.ts";
 import type { HospitalListFilters, HospitalStatus } from "./hospital.interface.ts";
 import * as hospitalModel from "./hospital.model.ts";
 
@@ -12,10 +14,26 @@ export async function getHospitals(filters: HospitalListFilters, isAdmin: boolea
     data: data.map((hospital) => ({
       id: hospital._id!.toString(),
       name: hospital.name,
+      nameBn: hospital.nameBn ?? "",
+      hospitalType: hospital.hospitalType,
       divisionId: hospital.divisionId,
       districtId: hospital.districtId,
       upazilaId: hospital.upazilaId,
-      status: hospital.status,
+      address: hospital.address,
+      phone: hospital.phone,
+      emergencyAvailable: hospital.emergencyAvailable,
+      icuAvailable: hospital.icuAvailable,
+      ambulanceAvailable: hospital.ambulanceAvailable,
+      verificationStatus: hospital.verificationStatus ?? hospital.status,
+      status: hospital.verificationStatus ?? hospital.status,
+      latitude: hospital.latitude,
+      longitude: hospital.longitude,
+      description: hospital.description,
+      source: hospital.source,
+      submittedBy: hospital.submittedBy?.toString() ?? hospital.createdBy?.toString() ?? null,
+      verifiedBy: hospital.verifiedBy?.toString() ?? null,
+      createdAt: hospital.createdAt,
+      updatedAt: hospital.updatedAt,
     })),
     meta: {
       page: filters.page,
@@ -27,16 +45,19 @@ export async function getHospitals(filters: HospitalListFilters, isAdmin: boolea
 }
 
 export async function addHospital(
-  input: { name: string; divisionId: string; districtId: string; upazilaId: string },
+  input: Record<string, unknown>,
   actor: { id: string; role: string },
 ) {
-  const name = input.name.trim().replace(/\s+/g, " ");
+  const name = String(input.name).trim().replace(/\s+/g, " ");
   const nameNormalized = name.toLocaleLowerCase("en");
+  if (!validateHospitalLocation(String(input.divisionId), String(input.districtId), String(input.upazilaId))) {
+    throw new AppError(400, "VALIDATION_ERROR", "Division, district and upazila do not match existing Bangladesh location data");
+  }
   const existing = await hospitalModel.findHospitalByNormalizedName(
-    input.upazilaId,
+    String(input.upazilaId),
     nameNormalized,
   );
-  const status: HospitalStatus = actor.role === "admin" ? "approved" : "pending";
+  const status: HospitalStatus = "pending";
 
   if (existing && existing.status !== "rejected") {
     throw new AppError(409, "CONFLICT", "A hospital with this name already exists here");
@@ -61,9 +82,25 @@ export async function addHospital(
   const hospital = await hospitalModel.createHospital({
     name,
     nameNormalized,
-    divisionId: input.divisionId,
-    districtId: input.districtId,
-    upazilaId: input.upazilaId,
+    nameBn: String(input.nameBn ?? ""),
+    hospitalType: input.hospitalType as "Government" | "Private" | "Specialized" | "Medical College",
+    divisionId: String(input.divisionId),
+    districtId: String(input.districtId),
+    upazilaId: String(input.upazilaId),
+    address: String(input.address),
+    phone: String(input.phone ?? ""),
+    email: String(input.email ?? ""),
+    website: String(input.website ?? ""),
+    latitude: input.latitude as number | undefined,
+    longitude: input.longitude as number | undefined,
+    emergencyAvailable: Boolean(input.emergencyAvailable),
+    icuAvailable: Boolean(input.icuAvailable),
+    ambulanceAvailable: Boolean(input.ambulanceAvailable),
+    description: String(input.description ?? ""),
+    verificationStatus: status,
+    source: "community",
+    submittedBy: new ObjectId(actor.id),
+    verifiedBy: null,
     status,
     createdBy: new ObjectId(actor.id),
     createdAt: now,
@@ -83,7 +120,11 @@ export async function addHospital(
 }
 
 export async function setHospitalStatus(id: string, status: HospitalStatus, actorId: string) {
-  const hospital = await hospitalModel.updateHospitalStatus(id, status);
+  const hospital = await hospitalModel.updateHospital(id, {
+    verificationStatus: status,
+    status,
+    verifiedBy: new ObjectId(actorId),
+  });
   if (!hospital) throw new AppError(404, "NOT_FOUND", "Hospital not found");
   await hospitalModel.recordHospitalAction(
     actorId,
@@ -96,4 +137,58 @@ export async function setHospitalStatus(id: string, status: HospitalStatus, acto
     status: hospital.status,
     updatedAt: hospital.updatedAt,
   };
+}
+
+export async function getHospitalById(id: string) {
+  const hospital = await hospitalModel.findHospitalById(id);
+  if (!hospital) throw new AppError(404, "NOT_FOUND", "Hospital not found");
+  return hospital;
+}
+
+export async function editHospital(id: string, input: Record<string, unknown>, actorId: string) {
+  if (input.divisionId && input.districtId && input.upazilaId &&
+      !validateHospitalLocation(String(input.divisionId), String(input.districtId), String(input.upazilaId))) {
+    throw new AppError(400, "VALIDATION_ERROR", "Division, district and upazila do not match");
+  }
+  const update: Record<string, unknown> = { ...input, updatedAt: new Date() };
+  if (input.verificationStatus) update.status = input.verificationStatus;
+  if (typeof input.name === "string") {
+    update.name = input.name.trim().replace(/\s+/g, " ");
+    update.nameNormalized = String(update.name).toLocaleLowerCase("en");
+  }
+  const hospital = await hospitalModel.updateHospital(id, update as never);
+  if (!hospital) throw new AppError(404, "NOT_FOUND", "Hospital not found");
+  await hospitalModel.recordHospitalAction(actorId, hospital._id!, "hospital.updated");
+  return hospital;
+}
+
+export async function removeHospital(id: string, actorId: string) {
+  const hospital = await hospitalModel.findHospitalById(id);
+  if (!hospital) throw new AppError(404, "NOT_FOUND", "Hospital not found");
+  await hospitalModel.deleteHospital(id);
+  await hospitalModel.recordHospitalAction(actorId, hospital._id!, "hospital.deleted");
+  return { id };
+}
+
+export async function getDuplicateHospitals() {
+  return hospitalModel.findDuplicateHospitals();
+}
+
+export async function reportHospital(id: string, input: { reason: string; message: string }, actorId: string) {
+  const hospital = await hospitalModel.findHospitalById(id);
+  if (!hospital) throw new AppError(404, "NOT_FOUND", "Hospital not found");
+  const report = {
+    hospitalId: hospital._id!,
+    reportedBy: new ObjectId(actorId),
+    reason: input.reason,
+    message: input.message,
+    status: "open",
+    createdAt: new Date(),
+  };
+  await db.collection("hospitalReports").insertOne(report);
+  return report;
+}
+
+export async function listHospitalReports() {
+  return db.collection("hospitalReports").find({}).sort({ createdAt: -1 }).limit(200).toArray();
 }

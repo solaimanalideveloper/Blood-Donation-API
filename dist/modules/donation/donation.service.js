@@ -77,6 +77,12 @@ export async function createRequest(input, actor) {
         district: input.district,
         upazila: input.upazila,
         units: input.units,
+        ...(input.recipientName ? { recipientName: input.recipientName } : {}),
+        ...(input.hospitalName ? { hospitalName: input.hospitalName } : {}),
+        ...(input.address ? { address: input.address } : {}),
+        ...(input.donationDate ? { donationDate: input.donationDate } : {}),
+        ...(input.donationTime ? { donationTime: input.donationTime } : {}),
+        ...(input.requestMessage ? { requestMessage: input.requestMessage } : {}),
         status: "pending",
         appointmentId,
         donorSnapshot: null,
@@ -91,6 +97,30 @@ export async function createRequest(input, actor) {
         units: request.units,
         createdAt: request.createdAt,
     };
+}
+export async function updateRequest(id, updates, actor) {
+    const request = await donationRequestsCollection.findOne({ _id: objectId(id) });
+    if (!request)
+        throw new AppError(404, "NOT_FOUND", "Donation request not found");
+    const isOwner = actor.role === "admin" ||
+        (actor.role === "donor" && request.donorId?.toString() === actor.id) ||
+        (actor.role === "recipient" && request.recipientId?.toString() === actor.id);
+    if (!isOwner) {
+        throw new AppError(403, "FORBIDDEN", "You cannot update this donation request");
+    }
+    if (request.status !== "pending") {
+        throw new AppError(409, "CONFLICT", "Only pending donation requests can be updated");
+    }
+    const filter = { _id: request._id, status: "pending" };
+    if (actor.role === "donor")
+        filter.donorId = objectId(actor.id);
+    if (actor.role === "recipient")
+        filter.recipientId = objectId(actor.id);
+    const updated = await donationRequestsCollection.findOneAndUpdate(filter, { $set: { ...updates, updatedAt: new Date() } }, { returnDocument: "after" });
+    if (!updated) {
+        throw new AppError(409, "CONFLICT", "Donation request changed; try again");
+    }
+    return { ...updated, id: updated._id.toString() };
 }
 export async function getRequests(filters, actor) {
     const query = {
@@ -161,6 +191,32 @@ export async function getRequestById(id, actor) {
         throw new AppError(403, "FORBIDDEN", "You cannot access this donation request");
     }
     return { ...request, id: request._id.toString() };
+}
+export async function deleteRequest(id, actor) {
+    const request = await donationRequestsCollection.findOne({ _id: objectId(id) });
+    if (!request)
+        throw new AppError(404, "NOT_FOUND", "Donation request not found");
+    const isOwner = actor.role === "admin" ||
+        (actor.role === "donor" && request.donorId?.toString() === actor.id) ||
+        (actor.role === "recipient" && request.recipientId?.toString() === actor.id);
+    if (!isOwner) {
+        throw new AppError(403, "FORBIDDEN", "You cannot delete this donation request");
+    }
+    if (request.status !== "pending") {
+        throw new AppError(409, "CONFLICT", "Only pending donation requests can be deleted");
+    }
+    const filter = {
+        _id: request._id,
+        status: "pending",
+    };
+    if (actor.role === "donor")
+        filter.donorId = objectId(actor.id);
+    if (actor.role === "recipient")
+        filter.recipientId = objectId(actor.id);
+    const result = await donationRequestsCollection.deleteOne(filter);
+    if (result.deletedCount !== 1) {
+        throw new AppError(409, "CONFLICT", "Donation request changed; try again");
+    }
 }
 async function createDonationForRequest(request, session) {
     if (!request.donorId || !request.hospitalId) {

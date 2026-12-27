@@ -7,6 +7,14 @@ const createRequest = async (req, res) => {
     });
     res.status(201).json({ data });
 };
+const updateRequest = async (req, res) => {
+    const { id } = idParamsSchema.parse(req.params);
+    const result = await donationService.updateRequest(id, req.body, {
+        id: req.user.id,
+        role: req.user.role,
+    });
+    res.status(200).json({ data: result, message: "Donation request updated" });
+};
 const listRequests = async (req, res) => {
     const filters = requestListQuerySchema.parse(req.query);
     if (!req.user) {
@@ -33,6 +41,14 @@ const updateRequestStatus = async (req, res) => {
     const result = await donationService.updateRequestStatus(id, req.body.status, { id: req.user.id, role: req.user.role });
     res.status(200).json({ data: result });
 };
+const deleteRequest = async (req, res) => {
+    const { id } = idParamsSchema.parse(req.params);
+    await donationService.deleteRequest(id, {
+        id: req.user.id,
+        role: req.user.role,
+    });
+    res.status(200).json({ message: "Donation request deleted" });
+};
 const listDonations = async (req, res) => {
     const filters = donationListQuerySchema.parse(req.query);
     const result = await donationService.getDonations(filters, {
@@ -51,9 +67,11 @@ const getDonation = async (req, res) => {
 };
 export default {
     createRequest,
+    updateRequest,
     listRequests,
     getRequest,
     updateRequestStatus,
+    deleteRequest,
     listDonations,
     getDonation,
 };
