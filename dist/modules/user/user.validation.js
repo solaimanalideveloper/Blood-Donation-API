@@ -2,6 +2,13 @@ import { ObjectId } from "mongodb";
 import { z } from "zod";
 const roles = ["donor", "recipient", "hospital", "volunteer", "admin"];
 const statuses = ["active", "blocked"];
+const avatarUrlSchema = z
+    .string()
+    .url()
+    .max(2048)
+    .refine((value) => ["http:", "https:"].includes(new URL(value).protocol))
+    .nullable()
+    .optional();
 const pagination = {
     page: z.coerce.number().int().positive().default(1),
     limit: z.coerce.number().int().positive().max(50).default(10),
@@ -12,6 +19,7 @@ export const userListQuerySchema = z.object({
     ...pagination,
     role: z.enum(roles).optional(),
     status: z.enum(statuses).optional(),
+    search: z.string().trim().max(100).optional(),
 });
 export const userIdParamsSchema = z.object({
     id: z.string().refine(ObjectId.isValid, "Invalid user id"),
@@ -24,6 +32,8 @@ export const adminUserUpdateSchema = z
     .refine((value) => Object.keys(value).length > 0, "At least one field is required");
 export const profileUpdateSchema = z
     .object({
+    name: z.string().trim().min(1).max(150).optional(),
+    avatarUrl: avatarUrlSchema,
     bloodGroup: z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]).optional(),
     district: z.string().trim().min(1).max(100).optional(),
     upazila: z.string().trim().min(1).max(100).optional(),

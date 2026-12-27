@@ -28,4 +28,10 @@ const volunteerOverview = async (req: Request, res: Response) => {
   res.status(200).json({ data });
 };
 
-export default { stats, inventorySummary, volunteerOverview };
+const adminOverview = async (req: Request, res: Response) => {
+  const { period } = volunteerOverviewQuerySchema.parse(req.query);
+  const data = await dashboardService.getAdminOverview(period);
+  res.status(200).json({ data });
+};
+
+export default { stats, inventorySummary, volunteerOverview, adminOverview };

@@ -16,4 +16,9 @@ const volunteerOverview = async (req, res) => {
     const data = await dashboardService.getVolunteerOverview(period);
     res.status(200).json({ data });
 };
-export default { stats, inventorySummary, volunteerOverview };
+const adminOverview = async (req, res) => {
+    const { period } = volunteerOverviewQuerySchema.parse(req.query);
+    const data = await dashboardService.getAdminOverview(period);
+    res.status(200).json({ data });
+};
+export default { stats, inventorySummary, volunteerOverview, adminOverview };

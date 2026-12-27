@@ -7,6 +7,7 @@ export interface UserListFilters {
   sortOrder: "asc" | "desc";
   role?: UserRole;
   status?: AccountStatus;
+  search?: string;
 }
 
 export interface UserRoleStatusUpdate {
@@ -15,6 +16,8 @@ export interface UserRoleStatusUpdate {
 }
 
 export interface ProfileUpdate {
+  name?: string;
+  avatarUrl?: string | null;
   bloodGroup?: string;
   district?: string;
   upazila?: string;
@@ -27,6 +30,6 @@ export interface ProfileUpdate {
 }
 
 export interface PersistedProfileUpdate
-  extends Omit<ProfileUpdate, "lastDonationDate"> {
+  extends Omit<ProfileUpdate, "lastDonationDate" | "name" | "avatarUrl"> {
   lastDonationDate?: Date | null;
 }

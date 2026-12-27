@@ -14,7 +14,7 @@ export const getAuthenticatedUser = async (headers: Headers) => {
   }
   const user = await usersCollection.findOne(
     { _id: new ObjectId(session.user.id) },
-    { projection: { email: 1, name: 1, role: 1, status: 1 } },
+    { projection: { email: 1, name: 1, avatarUrl: 1, role: 1, status: 1 } },
   );
   if (!user) throw new AppError(401, "UNAUTHORIZED", "Session user no longer exists");
   if (
@@ -31,6 +31,7 @@ export const getAuthenticatedUser = async (headers: Headers) => {
     id: user._id.toString(),
     email: user.email,
     name: user.name ?? null,
+    avatarUrl: user.avatarUrl ?? null,
     role: user.role as "donor" | "recipient" | "hospital" | "volunteer" | "admin",
     status: user.status as "active" | "blocked",
   };

@@ -51,6 +51,58 @@ export async function paidFundingByCurrency() {
     ])
         .toArray();
 }
+export async function paidFundingBdt() {
+    const [result] = await funding
+        .aggregate([
+        { $match: { status: "paid", currency: "BDT" } },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+    ])
+        .toArray();
+    return result?.total ?? 0;
+}
+export async function recentAdminUsers(limit) {
+    return users
+        .find({}, {
+        projection: { email: 1, name: 1, avatarUrl: 1, role: 1, status: 1, createdAt: 1 },
+    })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .toArray();
+}
+export async function recentAdminRequests(limit) {
+    return requests
+        .aggregate([
+        { $sort: { createdAt: -1 } },
+        { $limit: limit },
+        {
+            $lookup: {
+                from: "users",
+                localField: "donorId",
+                foreignField: "_id",
+                as: "donor",
+            },
+        },
+        { $unwind: { path: "$donor", preserveNullAndEmptyArrays: true } },
+        {
+            $project: {
+                donorId: 1,
+                donorSnapshot: 1,
+                recipientName: 1,
+                bloodGroup: 1,
+                district: 1,
+                upazila: 1,
+                units: 1,
+                status: 1,
+                donationDate: 1,
+                donationTime: 1,
+                createdAt: 1,
+                donorName: "$donor.name",
+                donorEmail: "$donor.email",
+            },
+        },
+    ])
+        .toArray();
+}
 export async function requestCountsByPeriod(from, to, period) {
     const unit = period === "daily" ? "day" : period === "weekly" ? "week" : "month";
     return requests

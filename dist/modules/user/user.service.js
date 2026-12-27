@@ -10,6 +10,7 @@ export async function getMyProfile(userId, role) {
         id: user._id.toString(),
         email: user.email,
         name: user.name ?? null,
+        avatarUrl: user.avatarUrl ?? null,
         role: user.role,
         status: user.status,
         profile,
@@ -27,15 +28,18 @@ export async function updateMyProfile(userId, role, updates) {
         ],
         recipient: ["bloodGroup", "district", "upazila"],
         hospital: ["hospitalName", "district", "upazila", "contact", "licenseNumber"],
-        volunteer: [],
-        admin: [],
+        volunteer: ["name", "avatarUrl"],
+        admin: ["name", "avatarUrl", "bloodGroup", "district", "upazila"],
     };
     if (Object.keys(updates).some((field) => !allowedFields[role].some((allowedField) => allowedField === field))) {
         throw new AppError(400, "VALIDATION_ERROR", "These fields cannot be changed for this role");
     }
-    const { lastDonationDate, ...otherUpdates } = updates;
+    const { lastDonationDate, name, avatarUrl, ...profileFields } = updates;
+    if (name !== undefined || avatarUrl !== undefined) {
+        await userModel.updateUserDetails(userId, { name, avatarUrl });
+    }
     const profileUpdates = {
-        ...otherUpdates,
+        ...profileFields,
         ...(lastDonationDate !== undefined
             ? {
                 lastDonationDate: lastDonationDate
@@ -44,9 +48,11 @@ export async function updateMyProfile(userId, role, updates) {
             }
             : {}),
     };
-    const updated = await userModel.updateProfile(userId, role, profileUpdates);
-    if (!updated)
-        throw new AppError(404, "NOT_FOUND", "Profile not found");
+    if (Object.keys(profileUpdates).length) {
+        const updated = await userModel.updateProfile(userId, role, profileUpdates);
+        if (!updated)
+            throw new AppError(404, "NOT_FOUND", "Profile not found");
+    }
     return { id: userId, updatedFields: updates };
 }
 export async function getUsers(filters) {
@@ -56,6 +62,7 @@ export async function getUsers(filters) {
             id: user._id.toString(),
             email: user.email,
             name: user.name ?? null,
+            avatarUrl: user.avatarUrl ?? null,
             role: user.role,
             status: user.status,
             createdAt: user.createdAt,
@@ -72,7 +79,19 @@ export async function updateUser(targetId, actorId, updates) {
     if (targetId === actorId && updates.status === "blocked") {
         throw new AppError(409, "CONFLICT", "An admin cannot block their own account");
     }
-    const updatedUser = await userModel.updateUser(targetId, updates);
+    let updatedUser;
+    try {
+        updatedUser = await userModel.updateAdminUser(targetId, actorId, updates);
+    }
+    catch (error) {
+        if (error instanceof Error && error.message === "SELF_ROLE_CHANGE") {
+            throw new AppError(409, "CONFLICT", "You cannot change your own role");
+        }
+        if (error instanceof Error && error.message === "LAST_ADMIN") {
+            throw new AppError(409, "CONFLICT", "The last active admin account cannot be demoted or blocked");
+        }
+        throw error;
+    }
     if (!updatedUser)
         throw new AppError(404, "NOT_FOUND", "User not found");
     if (updates.role && updates.role !== "admin") {
@@ -89,7 +108,16 @@ export async function deactivateUser(targetId, actorId) {
     if (targetId === actorId) {
         throw new AppError(409, "CONFLICT", "An admin cannot deactivate their own account");
     }
-    const user = await userModel.updateUser(targetId, { status: "blocked" });
+    let user;
+    try {
+        user = await userModel.updateAdminUser(targetId, actorId, { status: "blocked" });
+    }
+    catch (error) {
+        if (error instanceof Error && error.message === "LAST_ADMIN") {
+            throw new AppError(409, "CONFLICT", "The last active admin account cannot be blocked");
+        }
+        throw error;
+    }
     if (!user)
         throw new AppError(404, "NOT_FOUND", "User not found");
     await userModel.recordAdminAction(actorId, "user.deactivated", targetId, {

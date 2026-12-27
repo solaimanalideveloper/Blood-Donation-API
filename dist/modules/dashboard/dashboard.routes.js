@@ -8,4 +8,5 @@ export const dashboardRouter = Router();
 dashboardRouter.use(authenticate);
 dashboardRouter.get("/stats", rbac(["admin", "donor", "recipient", "hospital"]), validate({ query: statsQuerySchema }), dashboardController.stats);
 dashboardRouter.get("/inventory-summary", rbac(["admin", "hospital"]), validate({ query: inventorySummaryQuerySchema }), dashboardController.inventorySummary);
+dashboardRouter.get("/admin-overview", rbac(["admin"]), validate({ query: volunteerOverviewQuerySchema }), dashboardController.adminOverview);
 dashboardRouter.get("/volunteer-overview", rbac(["volunteer"]), validate({ query: volunteerOverviewQuerySchema }), dashboardController.volunteerOverview);

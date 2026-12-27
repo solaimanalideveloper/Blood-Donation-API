@@ -143,6 +143,63 @@ export async function getVolunteerOverview(period: VolunteerTrendPeriod) {
   };
 }
 
+export async function getAdminOverview(period: VolunteerTrendPeriod) {
+  const now = new Date();
+  const dhakaNow = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+  const bucketCount = period === "daily" ? 7 : period === "weekly" ? 8 : 12;
+  const latestBucket = bucketStart(dhakaNow, period);
+  const firstLocalBucket = shiftBucket(latestBucket, period, -(bucketCount - 1));
+  const from = new Date(firstLocalBucket.getTime() - 6 * 60 * 60 * 1000);
+  const [
+    totalDonors,
+    totalRequests,
+    totalFundingBdt,
+    requestGroups,
+    recentRequests,
+    recentUsers,
+  ] = await Promise.all([
+    dashboardModel.countDonors(),
+    dashboardModel.countRequests({}),
+    dashboardModel.paidFundingBdt(),
+    dashboardModel.requestCountsByPeriod(from, now, period),
+    dashboardModel.recentAdminRequests(6),
+    dashboardModel.recentAdminUsers(6),
+  ]);
+  const countsByDate = new Map(
+    requestGroups.map((group) => [group._id.toISOString(), group.count]),
+  );
+  return {
+    totalDonors,
+    totalRequests,
+    totalFundingBdt,
+    period,
+    trends: Array.from({ length: bucketCount }, (_, index) => {
+      const date = new Date(
+        shiftBucket(firstLocalBucket, period, index).getTime() - 6 * 60 * 60 * 1000,
+      );
+      return {
+        date: date.toISOString(),
+        count: countsByDate.get(date.toISOString()) ?? 0,
+      };
+    }),
+    recentRequests: recentRequests.map((request) => ({
+      ...request,
+      id: request._id.toString(),
+      donorName: request.donorSnapshot?.name ?? request.donorName ?? null,
+      donorEmail: request.donorSnapshot?.email ?? request.donorEmail ?? null,
+    })),
+    recentUsers: recentUsers.map((user) => ({
+      id: user._id.toString(),
+      name: user.name ?? null,
+      email: user.email,
+      avatarUrl: user.avatarUrl ?? null,
+      role: user.role,
+      status: user.status,
+      createdAt: user.createdAt,
+    })),
+  };
+}
+
 export async function getInventorySummary(
   filters: DashboardFilters,
   actor: DashboardActor,

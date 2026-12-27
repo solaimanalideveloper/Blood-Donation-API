@@ -170,11 +170,14 @@ export async function updateRequest(
   if (!isOwner) {
     throw new AppError(403, "FORBIDDEN", "You cannot update this donation request");
   }
-  if (request.status !== "pending") {
+  if (actor.role !== "admin" && request.status !== "pending") {
     throw new AppError(409, "CONFLICT", "Only pending donation requests can be updated");
   }
 
-  const filter: Filter<IDonationRequest> = { _id: request._id, status: "pending" };
+  const filter: Filter<IDonationRequest> = {
+    _id: request._id,
+    status: request.status,
+  };
   if (actor.role === "donor") filter.donorId = objectId(actor.id);
   if (actor.role === "recipient") filter.recipientId = objectId(actor.id);
 
@@ -219,11 +222,44 @@ export async function getRequests(filters: DonationListFilters, actor: DonationA
       .toArray(),
     donationRequestsCollection.countDocuments(query),
   ]);
+  const donorIds = actor.role === "admin"
+    ? [...new Set(requests.flatMap((request) =>
+      request.status === "inprogress" && request.donorId
+        ? [request.donorId.toString()]
+        : [],
+    ))].map(objectId)
+    : [];
+  const donors = donorIds.length
+    ? await db.collection("users").find(
+      { _id: { $in: donorIds } },
+      { projection: { name: 1, email: 1 } },
+    ).toArray()
+    : [];
+  const donorById = new Map(donors.map((donor) => [donor._id.toString(), donor]));
   return {
     data: requests.map((request) =>
       actor.role === "volunteer"
         ? toVolunteerDonationRequest(request)
-        : { ...request, id: request._id?.toString() },
+      : {
+          ...request,
+          id: request._id?.toString(),
+          ...(actor.role === "admin" && request.status === "inprogress"
+            ? {
+                donorName:
+                  request.donorSnapshot?.name ??
+                  (request.donorId
+                    ? donorById.get(request.donorId.toString())?.name
+                    : null) ??
+                  null,
+                donorEmail:
+                  request.donorSnapshot?.email ??
+                  (request.donorId
+                    ? donorById.get(request.donorId.toString())?.email
+                    : null) ??
+                  null,
+              }
+            : {}),
+        },
     ),
     meta: {
       page: filters.page,
@@ -293,16 +329,71 @@ export async function deleteRequest(id: string, actor: DonationActor) {
   if (!isOwner) {
     throw new AppError(403, "FORBIDDEN", "You cannot delete this donation request");
   }
-  if (request.status !== "pending") {
+  if (actor.role !== "admin" && request.status !== "pending") {
     throw new AppError(409, "CONFLICT", "Only pending donation requests can be deleted");
   }
 
   const filter: Filter<IDonationRequest> = {
     _id: request._id,
-    status: "pending",
+    status: request.status,
   };
   if (actor.role === "donor") filter.donorId = objectId(actor.id);
   if (actor.role === "recipient") filter.recipientId = objectId(actor.id);
+
+  if (actor.role === "admin") {
+    const session = client.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const result = await donationRequestsCollection.deleteOne(filter, { session });
+        if (result.deletedCount !== 1) {
+          throw new AppError(409, "CONFLICT", "Donation request changed; try again");
+        }
+        const completedDonations = await donationsCollection
+          .find({ requestId: request._id }, { session })
+          .toArray();
+        for (const donation of completedDonations) {
+          const inventoryUpdate = await inventoryCollection.updateOne(
+            {
+              hospitalId: donation.hospitalId,
+              bloodGroup: donation.bloodGroup,
+            },
+            [
+              {
+                $set: {
+                  units: { $add: ["$units", donation.units] },
+                  updatedAt: "$$NOW",
+                },
+              },
+              {
+                $set: {
+                  lowStockFlag: { $lte: ["$units", "$lowStockThreshold"] },
+                },
+              },
+            ],
+            { session },
+          );
+          if (inventoryUpdate.matchedCount !== 1) {
+            throw new AppError(
+              409,
+              "CONFLICT",
+              "The donation inventory could not be restored",
+            );
+          }
+        }
+        await donationsCollection.deleteMany({ requestId: request._id }, { session });
+        if (request.appointmentId) {
+          await appointmentsCollection.updateOne(
+            { _id: request.appointmentId, status: "scheduled" },
+            { $set: { status: "canceled", updatedAt: new Date() } },
+            { session },
+          );
+        }
+      });
+    } finally {
+      await session.endSession();
+    }
+    return;
+  }
 
   const result = await donationRequestsCollection.deleteOne(filter);
   if (result.deletedCount !== 1) {

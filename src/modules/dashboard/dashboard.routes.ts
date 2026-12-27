@@ -25,6 +25,12 @@ dashboardRouter.get(
   dashboardController.inventorySummary,
 );
 dashboardRouter.get(
+  "/admin-overview",
+  rbac(["admin"]),
+  validate({ query: volunteerOverviewQuerySchema }),
+  dashboardController.adminOverview,
+);
+dashboardRouter.get(
   "/volunteer-overview",
   rbac(["volunteer"]),
   validate({ query: volunteerOverviewQuerySchema }),

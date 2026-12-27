@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { signUpSchema } from "../auth/auth.validation.ts";
-import { adminUserUpdateSchema, profileUpdateSchema } from "./user.validation.ts";
+import {
+  adminUserUpdateSchema,
+  profileUpdateSchema,
+  userListQuerySchema,
+} from "./user.validation.ts";
 
 test("volunteer accounts can be assigned by admins but not selected at public sign-up", () => {
   assert.equal(adminUserUpdateSchema.safeParse({ role: "volunteer" }).success, true);
@@ -25,4 +29,23 @@ test("profile update accepts a date-input value for last donation date", () => {
     profileUpdateSchema.safeParse({ lastDonationDate: "2025-02-02T00:00:00.000Z" }).success,
     false,
   );
+});
+
+test("admin profile fields and bounded user search are validated", () => {
+  assert.equal(
+    profileUpdateSchema.safeParse({
+      name: "LifeDrop Admin",
+      avatarUrl: "https://example.test/avatar.png",
+      bloodGroup: "AB+",
+      district: "Dhaka",
+      upazila: "Dhanmondi",
+    }).success,
+    true,
+  );
+  assert.equal(profileUpdateSchema.safeParse({ avatarUrl: "javascript:alert(1)" }).success, false);
+  assert.equal(
+    userListQuerySchema.safeParse({ search: "admin@example.test", page: "2" }).success,
+    true,
+  );
+  assert.equal(userListQuerySchema.safeParse({ search: "x".repeat(101) }).success, false);
 });

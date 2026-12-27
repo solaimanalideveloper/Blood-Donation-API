@@ -3,6 +3,13 @@ import { z } from "zod";
 
 const roles = ["donor", "recipient", "hospital", "volunteer", "admin"] as const;
 const statuses = ["active", "blocked"] as const;
+const avatarUrlSchema = z
+  .string()
+  .url()
+  .max(2048)
+  .refine((value) => ["http:", "https:"].includes(new URL(value).protocol))
+  .nullable()
+  .optional();
 
 const pagination = {
   page: z.coerce.number().int().positive().default(1),
@@ -15,6 +22,7 @@ export const userListQuerySchema = z.object({
   ...pagination,
   role: z.enum(roles).optional(),
   status: z.enum(statuses).optional(),
+  search: z.string().trim().max(100).optional(),
 });
 
 export const userIdParamsSchema = z.object({
@@ -30,6 +38,8 @@ export const adminUserUpdateSchema = z
 
 export const profileUpdateSchema = z
   .object({
+    name: z.string().trim().min(1).max(150).optional(),
+    avatarUrl: avatarUrlSchema,
     bloodGroup: z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]).optional(),
     district: z.string().trim().min(1).max(100).optional(),
     upazila: z.string().trim().min(1).max(100).optional(),
