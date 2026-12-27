@@ -28,10 +28,12 @@ const pagination = {
 
 export const createRequestSchema = z.object({
   bloodGroup: bloodGroupSchema,
+  division: z.string().trim().min(1).max(100),
   district: z.string().trim().min(1).max(100),
   upazila: z.string().trim().min(1).max(100),
   units: z.number().int().positive(),
   recipientName: z.string().trim().min(1).max(150).optional(),
+  contactNumber: z.string().trim().regex(/^[+0-9 ()-]{7,30}$/),
   hospitalName: z.string().trim().min(1).max(200).optional(),
   address: z.string().trim().min(1).max(500).optional(),
   donationDate: z.string().date().optional(),
@@ -44,10 +46,12 @@ export const createRequestSchema = z.object({
 export const updateRequestSchema = z
   .object({
     bloodGroup: bloodGroupSchema.optional(),
+    division: z.string().trim().min(1).max(100).optional(),
     district: z.string().trim().min(1).max(100).optional(),
     upazila: z.string().trim().min(1).max(100).optional(),
     units: z.number().int().positive().optional(),
     recipientName: z.string().trim().min(1).max(150).optional(),
+    contactNumber: z.string().trim().regex(/^[+0-9 ()-]{7,30}$/).optional(),
     hospitalName: z.string().trim().min(1).max(200).optional(),
     address: z.string().trim().min(1).max(500).optional(),
     donationDate: z.string().date().optional(),

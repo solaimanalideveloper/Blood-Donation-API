@@ -10,10 +10,12 @@ export interface IDonationRequest {
   recipientId: ObjectId | null;
   hospitalId: ObjectId | null;
   bloodGroup: BloodGroup;
+  division?: string;
   district: string;
   upazila: string;
   units: number;
   recipientName?: string;
+  contactNumber?: string;
   hospitalName?: string;
   address?: string;
   donationDate?: string;
@@ -30,10 +32,12 @@ export type DonationRequestUpdate = Partial<
   Pick<
     IDonationRequest,
     | "bloodGroup"
+    | "division"
     | "district"
     | "upazila"
     | "units"
     | "recipientName"
+    | "contactNumber"
     | "hospitalName"
     | "address"
     | "donationDate"

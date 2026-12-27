@@ -73,10 +73,12 @@ async function actorCanChangeRequest(
 export async function createRequest(
   input: {
     bloodGroup: IDonationRequest["bloodGroup"];
+    division: string;
     district: string;
     upazila: string;
     units: number;
     recipientName?: string;
+    contactNumber: string;
     hospitalName?: string;
     address?: string;
     donationDate?: string;
@@ -119,10 +121,12 @@ export async function createRequest(
     recipientId: actor.role === "recipient" ? objectId(actor.id) : null,
     hospitalId,
     bloodGroup: input.bloodGroup,
+    ...(input.division ? { division: input.division } : {}),
     district: input.district,
     upazila: input.upazila,
     units: input.units,
     ...(input.recipientName ? { recipientName: input.recipientName } : {}),
+    ...(input.contactNumber ? { contactNumber: input.contactNumber } : {}),
     ...(input.hospitalName ? { hospitalName: input.hospitalName } : {}),
     ...(input.address ? { address: input.address } : {}),
     ...(input.donationDate ? { donationDate: input.donationDate } : {}),
