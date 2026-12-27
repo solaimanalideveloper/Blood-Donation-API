@@ -136,12 +136,12 @@ async function main() {
     const now = new Date();
     const hospital: Omit<IHospital, "_id"> = {
       name,
-      nameNormalized: matchedLocation ? normalize(name) : undefined,
+      ...(matchedLocation ? { nameNormalized: normalize(name) } : {}),
       nameBn: String(record.bn_name ?? ""),
       hospitalType,
       divisionId: division?.id ?? "",
       districtId: district?.id ?? "",
-      upazilaId: upazila?.id,
+      ...(upazila ? { upazilaId: upazila.id } : {}),
       address: String(record.address ?? ""),
       phone: String(record.telephone ?? record.emergency_hotline ?? ""),
       email: "",
