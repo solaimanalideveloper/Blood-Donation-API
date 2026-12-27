@@ -41,6 +41,13 @@ donationRequestsRouter.patch(
   validate({ params: idParamsSchema, body: updateStatusSchema }),
   donationController.updateRequestStatus,
 );
+donationRequestsRouter.delete(
+  "/:id",
+  authenticate,
+  rbac(["donor", "recipient", "admin"]),
+  validate({ params: idParamsSchema }),
+  donationController.deleteRequest,
+);
 
 donationsRouter.use(authenticate);
 donationsRouter.get(

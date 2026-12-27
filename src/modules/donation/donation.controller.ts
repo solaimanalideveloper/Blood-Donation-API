@@ -47,6 +47,15 @@ const updateRequestStatus = async (req: Request, res: Response) => {
   res.status(200).json({ data: result });
 };
 
+const deleteRequest = async (req: Request, res: Response) => {
+  const { id } = idParamsSchema.parse(req.params);
+  await donationService.deleteRequest(id, {
+    id: req.user!.id,
+    role: req.user!.role,
+  });
+  res.status(200).json({ message: "Donation request deleted" });
+};
+
 const listDonations = async (req: Request, res: Response) => {
   const filters = donationListQuerySchema.parse(req.query);
   const result = await donationService.getDonations(filters, {
@@ -70,6 +79,7 @@ export default {
   listRequests,
   getRequest,
   updateRequestStatus,
+  deleteRequest,
   listDonations,
   getDonation,
 };

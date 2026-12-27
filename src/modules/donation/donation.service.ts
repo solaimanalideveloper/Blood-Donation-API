@@ -205,6 +205,34 @@ export async function getRequestById(id: string, actor: DonationActor) {
   return { ...request, id: request._id.toString() };
 }
 
+export async function deleteRequest(id: string, actor: DonationActor) {
+  const request = await donationRequestsCollection.findOne({ _id: objectId(id) });
+  if (!request) throw new AppError(404, "NOT_FOUND", "Donation request not found");
+
+  const isOwner =
+    actor.role === "admin" ||
+    (actor.role === "donor" && request.donorId?.toString() === actor.id) ||
+    (actor.role === "recipient" && request.recipientId?.toString() === actor.id);
+  if (!isOwner) {
+    throw new AppError(403, "FORBIDDEN", "You cannot delete this donation request");
+  }
+  if (request.status !== "pending") {
+    throw new AppError(409, "CONFLICT", "Only pending donation requests can be deleted");
+  }
+
+  const filter: Filter<IDonationRequest> = {
+    _id: request._id,
+    status: "pending",
+  };
+  if (actor.role === "donor") filter.donorId = objectId(actor.id);
+  if (actor.role === "recipient") filter.recipientId = objectId(actor.id);
+
+  const result = await donationRequestsCollection.deleteOne(filter);
+  if (result.deletedCount !== 1) {
+    throw new AppError(409, "CONFLICT", "Donation request changed; try again");
+  }
+}
+
 async function createDonationForRequest(
   request: IDonationRequest,
   session: ClientSession,
