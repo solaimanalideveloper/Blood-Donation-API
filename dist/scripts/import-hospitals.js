@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { connectToMongoDB, disconnectFromMongoDB } from "../config/db.js";
+import { connectToMongoDB, db, disconnectFromMongoDB } from "../config/db.js";
 import { ensureDatabaseIndexes } from "../config/indexes.js";
 import { hospitalsCollection } from "../modules/hospital/hospital.model.js";
-const DATA_URL = "https://raw.githubusercontent.com/salman-anik/bangladesh-biggest-public-database/refs/heads/main/healthcare/hospitals.json";
+const SOURCE_COLLECTION = "bangladesh-hosptal";
 function geocode(fileName) {
     const path = resolve(process.cwd(), "..", "Blood-Donation-WEB", "lib", "bangladesh-data", fileName);
     const json = JSON.parse(readFileSync(path, "utf8"));
@@ -23,15 +23,20 @@ async function main() {
         throw new Error("Usage: npm run import:hospitals:dry  OR  npm run import:hospitals:actual");
     }
     await connectToMongoDB();
-    if (actual)
-        await ensureDatabaseIndexes();
     const divisions = geocode("divisions.json");
     const districts = geocode("districts.json");
     const upazilas = geocode("upazilas.json");
-    const response = await fetch(DATA_URL);
-    if (!response.ok)
-        throw new Error(`Hospital dataset download failed: ${response.status}`);
-    const sourceRecords = await response.json();
+    const archivedRows = await db
+        .collection(SOURCE_COLLECTION)
+        .find({}, { projection: { sourceRowIndex: 1, sourceData: 1 } })
+        .sort({ sourceRowIndex: 1 })
+        .toArray();
+    if (archivedRows.length === 0) {
+        throw new Error(`No archived source rows found in MongoDB collection "${SOURCE_COLLECTION}"`);
+    }
+    const sourceRecords = archivedRows.map((row) => row.sourceData);
+    if (actual)
+        await ensureDatabaseIndexes();
     let imported = 0;
     let matched = 0;
     let unmatched = 0;
@@ -119,12 +124,12 @@ async function main() {
         const now = new Date();
         const hospital = {
             name,
-            nameNormalized: matchedLocation ? normalize(name) : undefined,
+            ...(matchedLocation ? { nameNormalized: normalize(name) } : {}),
             nameBn: String(record.bn_name ?? ""),
             hospitalType,
             divisionId: division?.id ?? "",
             districtId: district?.id ?? "",
-            upazilaId: upazila?.id,
+            ...(upazila ? { upazilaId: upazila.id } : {}),
             address: String(record.address ?? ""),
             phone: String(record.telephone ?? record.emergency_hotline ?? ""),
             email: "",

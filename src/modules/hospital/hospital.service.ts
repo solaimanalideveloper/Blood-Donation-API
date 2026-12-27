@@ -11,30 +11,45 @@ export async function getHospitals(filters: HospitalListFilters, isAdmin: boolea
   }
   const { data, total } = await hospitalModel.listHospitals(filters);
   return {
-    data: data.map((hospital) => ({
-      id: hospital._id!.toString(),
-      name: hospital.name,
-      nameBn: hospital.nameBn ?? "",
-      hospitalType: hospital.hospitalType,
-      divisionId: hospital.divisionId,
-      districtId: hospital.districtId,
-      upazilaId: hospital.upazilaId,
-      address: hospital.address,
-      phone: hospital.phone,
-      emergencyAvailable: hospital.emergencyAvailable,
-      icuAvailable: hospital.icuAvailable,
-      ambulanceAvailable: hospital.ambulanceAvailable,
-      verificationStatus: hospital.verificationStatus ?? hospital.status,
-      status: hospital.verificationStatus ?? hospital.status,
-      latitude: hospital.latitude,
-      longitude: hospital.longitude,
-      description: hospital.description,
-      source: hospital.source,
-      submittedBy: hospital.submittedBy?.toString() ?? hospital.createdBy?.toString() ?? null,
-      verifiedBy: hospital.verifiedBy?.toString() ?? null,
-      createdAt: hospital.createdAt,
-      updatedAt: hospital.updatedAt,
-    })),
+    data: data.map((hospital) => {
+      const verificationStatus = hospital.verificationStatus ?? hospital.status;
+      if (!isAdmin && filters.includeImported && hospital.source === "github_import") {
+        return {
+          id: hospital._id!.toString(),
+          name: hospital.name,
+          nameBn: hospital.nameBn ?? "",
+          divisionId: hospital.divisionId,
+          districtId: hospital.districtId,
+          upazilaId: hospital.upazilaId,
+          verificationStatus,
+          source: hospital.source,
+        };
+      }
+      return {
+        id: hospital._id!.toString(),
+        name: hospital.name,
+        nameBn: hospital.nameBn ?? "",
+        hospitalType: hospital.hospitalType,
+        divisionId: hospital.divisionId,
+        districtId: hospital.districtId,
+        upazilaId: hospital.upazilaId,
+        address: hospital.address,
+        phone: hospital.phone,
+        emergencyAvailable: hospital.emergencyAvailable,
+        icuAvailable: hospital.icuAvailable,
+        ambulanceAvailable: hospital.ambulanceAvailable,
+        verificationStatus,
+        status: verificationStatus,
+        latitude: hospital.latitude,
+        longitude: hospital.longitude,
+        description: hospital.description,
+        source: hospital.source,
+        submittedBy: hospital.submittedBy?.toString() ?? hospital.createdBy?.toString() ?? null,
+        verifiedBy: hospital.verifiedBy?.toString() ?? null,
+        createdAt: hospital.createdAt,
+        updatedAt: hospital.updatedAt,
+      };
+    }),
     meta: {
       page: filters.page,
       limit: filters.limit,

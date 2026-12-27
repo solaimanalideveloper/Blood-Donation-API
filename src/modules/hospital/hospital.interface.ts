@@ -44,6 +44,7 @@ export interface HospitalListFilters {
   upazilaId?: string;
   hospitalType?: HospitalType;
   search?: string;
+  includeImported?: boolean;
   status: HospitalStatus | "all";
   page: number;
   limit: number;

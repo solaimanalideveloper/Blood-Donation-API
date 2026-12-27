@@ -1,13 +1,17 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { connectToMongoDB, disconnectFromMongoDB } from "../config/db.ts";
+import { connectToMongoDB, db, disconnectFromMongoDB } from "../config/db.ts";
 import { ensureDatabaseIndexes } from "../config/indexes.ts";
 import { hospitalsCollection } from "../modules/hospital/hospital.model.ts";
 import type { IHospital, HospitalType } from "../modules/hospital/hospital.interface.ts";
 
-const DATA_URL = "https://raw.githubusercontent.com/salman-anik/bangladesh-biggest-public-database/refs/heads/main/healthcare/hospitals.json";
+const SOURCE_COLLECTION = "bangladesh-hosptal";
 
 type GeoRow = { id: string; name: string; bn_name?: string; division_id?: string; district_id?: string };
+type ArchivedHospitalRow = {
+  sourceRowIndex: number;
+  sourceData: Record<string, unknown>;
+};
 
 function geocode(fileName: string): GeoRow[] {
   const path = resolve(process.cwd(), "..", "Blood-Donation-WEB", "lib", "bangladesh-data", fileName);
@@ -31,14 +35,20 @@ async function main() {
   }
 
   await connectToMongoDB();
-  if (actual) await ensureDatabaseIndexes();
 
   const divisions = geocode("divisions.json");
   const districts = geocode("districts.json");
   const upazilas = geocode("upazilas.json");
-  const response = await fetch(DATA_URL);
-  if (!response.ok) throw new Error(`Hospital dataset download failed: ${response.status}`);
-  const sourceRecords = await response.json() as Array<Record<string, unknown>>;
+  const archivedRows = await db
+    .collection<ArchivedHospitalRow>(SOURCE_COLLECTION)
+    .find({}, { projection: { sourceRowIndex: 1, sourceData: 1 } })
+    .sort({ sourceRowIndex: 1 })
+    .toArray();
+  if (archivedRows.length === 0) {
+    throw new Error(`No archived source rows found in MongoDB collection "${SOURCE_COLLECTION}"`);
+  }
+  const sourceRecords = archivedRows.map((row) => row.sourceData);
+  if (actual) await ensureDatabaseIndexes();
 
   let imported = 0;
   let matched = 0;

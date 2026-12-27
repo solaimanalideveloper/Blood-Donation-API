@@ -36,6 +36,10 @@ Actual import requires an explicit command and approval:
 npm run import:hospitals:actual
 ```
 
+The source dataset is preserved verbatim (including duplicate rows) in MongoDB collection `bangladesh-hosptal`. Each archive document includes `sourceRowIndex`, `sourceRecordId`, and the original JSON row in `sourceData`. The raw archive is separate from the operational `hospitals` collection; admin-approved submissions remain in `hospitals`.
+
+The importer reads this MongoDB archive as its source; routine imports and hospital dropdown lookups do not fetch the GitHub URL.
+
 The script downloads the GitHub JSON inside the backend, matches district/upazila names to existing Frontend geocode IDs, stores unmatched records with `unmatchedLocation: true`, preserves the original record in `sourceData`, and creates only `pending` hospitals. It is idempotent using `sourceRecordId` and normalized name/location.
 
 ## API
@@ -43,6 +47,7 @@ The script downloads the GitHub JSON inside the backend, matches district/upazil
 All paths are prefixed with `/api/v1`.
 
 - `GET /hospitals` - public approved directory with `search`, `divisionId`, `districtId`, `upazilaId`, `hospitalType`, `page`, and `limit`
+- `GET /hospitals?includeImported=true` - donation-form suggestions may additionally show imported GitHub records as unverified; response is limited to name and location. Community submissions remain hidden until approval.
 - `GET /hospitals/:id` - approved public details; admin can view pending/rejected
 - `POST /hospitals` - authenticated submission, rate limited
 - `PATCH /hospitals/:id/status` - admin approve/reject
@@ -58,3 +63,5 @@ All paths are prefixed with `/api/v1`.
 - `/hospitals/:id`
 - `/hospitals/add`
 - `/dashboard/admin/hospitals`
+
+In the donation request form, users can select a verified hospital or an imported, unverified hospital. If no directory entry matches, they may use a custom hospital name; that text is saved on the donation request and does not create a hospital record.

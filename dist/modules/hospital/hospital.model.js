@@ -14,10 +14,14 @@ export async function listHospitals(filters) {
     if (filters.search)
         query.nameNormalized = new RegExp(filters.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     if (filters.status !== "all") {
-        query.$or = [
+        const visibleStatuses = [
             { verificationStatus: filters.status },
             { verificationStatus: { $exists: false }, status: filters.status },
         ];
+        if (filters.status === "approved" && filters.includeImported) {
+            visibleStatuses.push({ source: "github_import", verificationStatus: "pending" }, { source: "github_import", verificationStatus: { $exists: false }, status: "pending" });
+        }
+        query.$or = visibleStatuses;
     }
     const [data, total] = await Promise.all([
         hospitalsCollection

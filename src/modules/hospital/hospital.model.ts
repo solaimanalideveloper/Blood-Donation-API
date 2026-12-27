@@ -26,10 +26,17 @@ export async function listHospitals(filters: HospitalListFilters) {
   if (filters.hospitalType) query.hospitalType = filters.hospitalType;
   if (filters.search) query.nameNormalized = new RegExp(filters.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   if (filters.status !== "all") {
-    query.$or = [
+    const visibleStatuses: Array<Record<string, unknown>> = [
       { verificationStatus: filters.status },
       { verificationStatus: { $exists: false }, status: filters.status },
-    ] as never;
+    ];
+    if (filters.status === "approved" && filters.includeImported) {
+      visibleStatuses.push(
+        { source: "github_import", verificationStatus: "pending" },
+        { source: "github_import", verificationStatus: { $exists: false }, status: "pending" },
+      );
+    }
+    query.$or = visibleStatuses;
   }
 
   const [data, total] = await Promise.all([

@@ -9,6 +9,7 @@ export const hospitalListQuerySchema = z.object({
   upazilaId: locationId.optional(),
   hospitalType: z.enum(["Government", "Private", "Specialized", "Medical College"]).optional(),
   search: z.string().trim().max(200).optional(),
+  includeImported: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   status: z.enum(["approved", "pending", "rejected", "all"]).default("approved"),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(50).default(10),
