@@ -3,6 +3,7 @@ import * as dashboardService from "./dashboard.service.ts";
 import {
   inventorySummaryQuerySchema,
   statsQuerySchema,
+  volunteerOverviewQuerySchema,
 } from "./dashboard.validation.ts";
 
 const stats = async (req: Request, res: Response) => {
@@ -21,4 +22,10 @@ const inventorySummary = async (req: Request, res: Response) => {
   res.status(200).json({ data });
 };
 
-export default { stats, inventorySummary };
+const volunteerOverview = async (req: Request, res: Response) => {
+  const { period } = volunteerOverviewQuerySchema.parse(req.query);
+  const data = await dashboardService.getVolunteerOverview(period);
+  res.status(200).json({ data });
+};
+
+export default { stats, inventorySummary, volunteerOverview };

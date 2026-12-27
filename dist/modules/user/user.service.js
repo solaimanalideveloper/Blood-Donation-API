@@ -27,6 +27,7 @@ export async function updateMyProfile(userId, role, updates) {
         ],
         recipient: ["bloodGroup", "district", "upazila"],
         hospital: ["hospitalName", "district", "upazila", "contact", "licenseNumber"],
+        volunteer: [],
         admin: [],
     };
     if (Object.keys(updates).some((field) => !allowedFields[role].some((allowedField) => allowedField === field))) {

@@ -1,4 +1,4 @@
-export type UserRole = "donor" | "recipient" | "hospital" | "admin";
+export type UserRole = "donor" | "recipient" | "hospital" | "volunteer" | "admin";
 export type AccountStatus = "active" | "blocked";
 
 export interface AuthUser {

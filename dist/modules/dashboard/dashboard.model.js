@@ -1,6 +1,7 @@
 import { db } from "../../config/db.js";
 const requests = db.collection("donationRequests");
 const donations = db.collection("donations");
+const funding = db.collection("funding");
 const inventory = db.collection("bloodInventory");
 const users = db.collection("users");
 export async function countRequests(filter) {
@@ -36,6 +37,40 @@ export async function countLowStock(filter) {
 export async function usersByRole() {
     return users
         .aggregate([{ $group: { _id: "$role", count: { $sum: 1 } } }])
+        .toArray();
+}
+export async function countDonors() {
+    return users.countDocuments({ role: "donor" });
+}
+export async function paidFundingByCurrency() {
+    return funding
+        .aggregate([
+        { $match: { status: "paid" } },
+        { $group: { _id: "$currency", total: { $sum: "$amount" } } },
+        { $sort: { _id: 1 } },
+    ])
+        .toArray();
+}
+export async function requestCountsByPeriod(from, to, period) {
+    const unit = period === "daily" ? "day" : period === "weekly" ? "week" : "month";
+    return requests
+        .aggregate([
+        { $match: { createdAt: { $gte: from, $lte: to } } },
+        {
+            $group: {
+                _id: {
+                    $dateTrunc: {
+                        date: "$createdAt",
+                        unit,
+                        timezone: "Asia/Dhaka",
+                        ...(period === "weekly" ? { startOfWeek: "monday" } : {}),
+                    },
+                },
+                count: { $sum: 1 },
+            },
+        },
+        { $sort: { _id: 1 } },
+    ])
         .toArray();
 }
 export async function listInventory(filter) {

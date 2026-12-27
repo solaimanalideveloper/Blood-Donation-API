@@ -66,7 +66,7 @@ export async function getStats(filters: DashboardFilters, actor: DashboardActor)
     }
   }
 
-  const usersByRole = { donor: 0, recipient: 0, hospital: 0, admin: 0 };
+  const usersByRole = { donor: 0, recipient: 0, hospital: 0, volunteer: 0, admin: 0 };
   if (actor.role === "admin") {
     for (const group of roleGroups) {
       if (group._id in usersByRole) {
@@ -84,6 +84,62 @@ export async function getStats(filters: DashboardFilters, actor: DashboardActor)
     totalUnits,
     usersByRole,
     lowStockAlerts,
+  };
+}
+
+type VolunteerTrendPeriod = "daily" | "weekly" | "monthly";
+
+function bucketStart(date: Date, period: VolunteerTrendPeriod) {
+  const start = new Date(date);
+  start.setUTCHours(0, 0, 0, 0);
+  if (period === "daily") return start;
+  if (period === "weekly") {
+    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+    return start;
+  }
+  start.setUTCDate(1);
+  return start;
+}
+
+function shiftBucket(date: Date, period: VolunteerTrendPeriod, amount: number) {
+  const shifted = new Date(date);
+  if (period === "daily") shifted.setUTCDate(shifted.getUTCDate() + amount);
+  else if (period === "weekly") shifted.setUTCDate(shifted.getUTCDate() + amount * 7);
+  else shifted.setUTCMonth(shifted.getUTCMonth() + amount);
+  return shifted;
+}
+
+export async function getVolunteerOverview(period: VolunteerTrendPeriod) {
+  const now = new Date();
+  const dhakaNow = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+  const bucketCount = period === "daily" ? 7 : period === "weekly" ? 8 : 12;
+  const latestBucket = bucketStart(dhakaNow, period);
+  const firstLocalBucket = shiftBucket(latestBucket, period, -(bucketCount - 1));
+  const from = new Date(firstLocalBucket.getTime() - 6 * 60 * 60 * 1000);
+  const [totalDonors, totalRequests, fundingByCurrency, requestGroups] = await Promise.all([
+    dashboardModel.countDonors(),
+    dashboardModel.countRequests({}),
+    dashboardModel.paidFundingByCurrency(),
+    dashboardModel.requestCountsByPeriod(from, now, period),
+  ]);
+  const countsByDate = new Map(
+    requestGroups.map((group) => [group._id.toISOString(), group.count]),
+  );
+
+  return {
+    totalDonors,
+    totalRequests,
+    fundingByCurrency: fundingByCurrency.map(({ _id, total }) => ({
+      currency: _id,
+      total,
+    })),
+    period,
+    trends: Array.from({ length: bucketCount }, (_, index) => {
+      const date = new Date(
+        shiftBucket(firstLocalBucket, period, index).getTime() - 6 * 60 * 60 * 1000,
+      );
+      return { date: date.toISOString(), count: countsByDate.get(date.toISOString()) ?? 0 };
+    }),
   };
 }
 

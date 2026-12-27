@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { ObjectId } from "mongodb";
 import { test } from "node:test";
-import { toPublicDonationRequest } from "./donation.public.ts";
+import {
+  toPublicDonationRequest,
+  toVolunteerDonationRequest,
+} from "./donation.public.ts";
 
 test("public donation request projection excludes donor and hospital identifiers", () => {
   const result = toPublicDonationRequest({
@@ -23,4 +26,33 @@ test("public donation request projection excludes donor and hospital identifiers
     "upazila",
   ]);
   assert.equal(result.status, "pending");
+});
+
+test("volunteer request projection includes dashboard fields but excludes contact and donor details", () => {
+  const result = toVolunteerDonationRequest({
+    _id: new ObjectId(),
+    recipientName: "Recipient",
+    bloodGroup: "O+",
+    district: "Dhaka",
+    upazila: "Savar",
+    units: 2,
+    status: "inprogress",
+    donationDate: "2026-12-30",
+    donationTime: "14:30",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+  });
+
+  assert.deepEqual(Object.keys(result).sort(), [
+    "bloodGroup",
+    "createdAt",
+    "district",
+    "donationDate",
+    "donationTime",
+    "id",
+    "recipientName",
+    "status",
+    "units",
+    "upazila",
+  ]);
+  assert.equal(result.status, "inprogress");
 });

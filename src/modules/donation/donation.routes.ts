@@ -45,7 +45,7 @@ donationRequestsRouter.get(
 donationRequestsRouter.patch(
   "/:id/status",
   authenticate,
-  rbac(["donor", "recipient", "hospital", "admin"]),
+  rbac(["donor", "recipient", "hospital", "volunteer", "admin"]),
   validate({ params: idParamsSchema, body: updateStatusSchema }),
   donationController.updateRequestStatus,
 );
@@ -58,6 +58,7 @@ donationRequestsRouter.delete(
 );
 
 donationsRouter.use(authenticate);
+donationsRouter.use(rbac(["donor", "recipient", "hospital", "admin"]));
 donationsRouter.get(
   "/",
   validate({ query: donationListQuerySchema }),

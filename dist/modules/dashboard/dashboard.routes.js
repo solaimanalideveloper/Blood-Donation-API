@@ -1,9 +1,11 @@
 import { Router } from "express";
 import authenticate from "../../middlewares/auth.js";
+import rbac from "../../middlewares/rbac.js";
 import validate from "../../middlewares/validate.js";
 import dashboardController from "./dashboard.controller.js";
-import { inventorySummaryQuerySchema, statsQuerySchema, } from "./dashboard.validation.js";
+import { inventorySummaryQuerySchema, statsQuerySchema, volunteerOverviewQuerySchema, } from "./dashboard.validation.js";
 export const dashboardRouter = Router();
 dashboardRouter.use(authenticate);
-dashboardRouter.get("/stats", validate({ query: statsQuerySchema }), dashboardController.stats);
-dashboardRouter.get("/inventory-summary", validate({ query: inventorySummaryQuerySchema }), dashboardController.inventorySummary);
+dashboardRouter.get("/stats", rbac(["admin", "donor", "recipient", "hospital"]), validate({ query: statsQuerySchema }), dashboardController.stats);
+dashboardRouter.get("/inventory-summary", rbac(["admin", "hospital"]), validate({ query: inventorySummaryQuerySchema }), dashboardController.inventorySummary);
+dashboardRouter.get("/volunteer-overview", rbac(["volunteer"]), validate({ query: volunteerOverviewQuerySchema }), dashboardController.volunteerOverview);

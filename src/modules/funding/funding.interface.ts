@@ -1,5 +1,6 @@
 import type { ObjectId } from "mongodb";
 import type { DonationRequestStatus } from "../donation/donation.interface.ts";
+import type { UserRole } from "../auth/auth.interface.ts";
 
 export type FundingStatus = "pledged" | "paid" | "refunded" | "failed";
 
@@ -28,5 +29,5 @@ export interface FundingFilters {
 
 export interface FundingActor {
   id: string;
-  role: "donor" | "recipient" | "hospital" | "admin";
+  role: UserRole;
 }

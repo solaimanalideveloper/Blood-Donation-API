@@ -13,7 +13,7 @@ export const getAuthenticatedUser = async (headers) => {
     const user = await usersCollection.findOne({ _id: new ObjectId(session.user.id) }, { projection: { email: 1, name: 1, role: 1, status: 1 } });
     if (!user)
         throw new AppError(401, "UNAUTHORIZED", "Session user no longer exists");
-    if (!["donor", "recipient", "hospital", "admin"].includes(user.role ?? "") ||
+    if (!["donor", "recipient", "hospital", "volunteer", "admin"].includes(user.role ?? "") ||
         !["active", "blocked"].includes(user.status ?? "")) {
         throw new AppError(403, "FORBIDDEN", "User account is not active");
     }

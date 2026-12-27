@@ -1,10 +1,12 @@
 import { Router } from "express";
 import authenticate from "../../middlewares/auth.js";
+import rbac from "../../middlewares/rbac.js";
 import validate from "../../middlewares/validate.js";
 import appointmentsController from "./appointments.controller.js";
 import { appointmentIdParamsSchema, appointmentStatusSchema, createAppointmentSchema, } from "./appointments.validation.js";
 export const appointmentsRouter = Router();
 appointmentsRouter.use(authenticate);
+appointmentsRouter.use(rbac(["donor", "recipient", "hospital", "admin"]));
 appointmentsRouter.get("/", appointmentsController.listAppointments);
 appointmentsRouter.post("/", validate({ body: createAppointmentSchema }), appointmentsController.bookAppointment);
 appointmentsRouter.patch("/:id/status", validate({ params: appointmentIdParamsSchema, body: appointmentStatusSchema }), appointmentsController.updateAppointment);

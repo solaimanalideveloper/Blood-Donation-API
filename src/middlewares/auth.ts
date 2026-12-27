@@ -18,7 +18,7 @@ export const getAuthenticatedUser = async (headers: Headers) => {
   );
   if (!user) throw new AppError(401, "UNAUTHORIZED", "Session user no longer exists");
   if (
-    !["donor", "recipient", "hospital", "admin"].includes(user.role ?? "") ||
+    !["donor", "recipient", "hospital", "volunteer", "admin"].includes(user.role ?? "") ||
     !["active", "blocked"].includes(user.status ?? "")
   ) {
     throw new AppError(403, "FORBIDDEN", "User account is not active");
@@ -31,7 +31,7 @@ export const getAuthenticatedUser = async (headers: Headers) => {
     id: user._id.toString(),
     email: user.email,
     name: user.name ?? null,
-    role: user.role as "donor" | "recipient" | "hospital" | "admin",
+    role: user.role as "donor" | "recipient" | "hospital" | "volunteer" | "admin",
     status: user.status as "active" | "blocked",
   };
 };

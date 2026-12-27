@@ -13,6 +13,7 @@ import {
 export const fundingRouter = Router();
 
 fundingRouter.use(authenticate);
+fundingRouter.use(rbac(["donor", "recipient", "hospital", "admin"]));
 fundingRouter.post(
   "/",
   rbac(["donor", "recipient", "hospital", "admin"]),

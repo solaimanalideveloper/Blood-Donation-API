@@ -3,7 +3,7 @@ import { client, db } from "../../config/db.js";
 import AppError from "../../utils/app-error.js";
 import { getOwnedHospitalIds, ownsHospitalId, } from "../../utils/hospital-access.js";
 import { canTransition } from "./donation.rules.js";
-import { toPublicDonationRequest } from "./donation.public.js";
+import { toPublicDonationRequest, toVolunteerDonationRequest, } from "./donation.public.js";
 import { appointmentsCollection, donationRequestsCollection, donationsCollection, inventoryCollection, } from "./donation.model.js";
 function objectId(id) {
     return new ObjectId(id);
@@ -15,10 +15,14 @@ async function roleScope(actor) {
         return { donorId: objectId(actor.id) };
     if (actor.role === "recipient")
         return { recipientId: objectId(actor.id) };
+    if (actor.role === "volunteer")
+        return {};
     return { hospitalId: { $in: await getOwnedHospitalIds(actor.id) } };
 }
 async function canAccessRequest(request, actor) {
     if (actor.role === "admin")
+        return true;
+    if (actor.role === "volunteer")
         return true;
     const directOwner = [request.donorId, request.recipientId, request.hospitalId].some((id) => id?.toString() === actor.id);
     if (directOwner)
@@ -29,6 +33,8 @@ async function canAccessRequest(request, actor) {
 }
 async function actorCanChangeRequest(request, nextStatus, actor) {
     if (actor.role === "admin")
+        return true;
+    if (actor.role === "volunteer")
         return true;
     if ((actor.role === "donor" &&
         request.donorId?.toString() === actor.id &&
@@ -132,9 +138,22 @@ export async function getRequests(filters, actor) {
         ...(filters.district ? { district: filters.district } : {}),
         ...(filters.upazila ? { upazila: filters.upazila } : {}),
     };
+    const projection = actor.role === "volunteer"
+        ? {
+            recipientName: 1,
+            bloodGroup: 1,
+            district: 1,
+            upazila: 1,
+            units: 1,
+            status: 1,
+            donationDate: 1,
+            donationTime: 1,
+            createdAt: 1,
+        }
+        : undefined;
     const [requests, total] = await Promise.all([
         donationRequestsCollection
-            .find(query)
+            .find(query, projection ? { projection } : undefined)
             .sort({ [filters.sortBy]: filters.sortOrder === "asc" ? 1 : -1 })
             .skip((filters.page - 1) * filters.limit)
             .limit(filters.limit)
@@ -142,7 +161,9 @@ export async function getRequests(filters, actor) {
         donationRequestsCollection.countDocuments(query),
     ]);
     return {
-        data: requests.map((request) => ({ ...request, id: request._id?.toString() })),
+        data: requests.map((request) => actor.role === "volunteer"
+            ? toVolunteerDonationRequest(request)
+            : { ...request, id: request._id?.toString() }),
         meta: {
             page: filters.page,
             limit: filters.limit,
@@ -191,6 +212,9 @@ export async function getRequestById(id, actor) {
         throw new AppError(404, "NOT_FOUND", "Donation request not found");
     if (!(await canAccessRequest(request, actor))) {
         throw new AppError(403, "FORBIDDEN", "You cannot access this donation request");
+    }
+    if (actor.role === "volunteer") {
+        return toVolunteerDonationRequest(request);
     }
     return { ...request, id: request._id.toString() };
 }

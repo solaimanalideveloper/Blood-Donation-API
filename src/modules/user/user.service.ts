@@ -39,6 +39,7 @@ export async function updateMyProfile(
     ],
     recipient: ["bloodGroup", "district", "upazila"],
     hospital: ["hospitalName", "district", "upazila", "contact", "licenseNumber"],
+    volunteer: [],
     admin: [],
   };
   if (

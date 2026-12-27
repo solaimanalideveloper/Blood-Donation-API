@@ -1,5 +1,5 @@
 import type { ObjectId } from "mongodb";
-import type { BloodGroup } from "./donation.interface.ts";
+import type { BloodGroup, DonationRequestStatus } from "./donation.interface.ts";
 
 export interface PublicDonationRequestSource {
   _id: ObjectId;
@@ -7,6 +7,19 @@ export interface PublicDonationRequestSource {
   district: string;
   upazila: string;
   units: number;
+  createdAt: Date;
+}
+
+export interface VolunteerDonationRequestSource {
+  _id: ObjectId;
+  recipientName?: string;
+  bloodGroup: BloodGroup;
+  district: string;
+  upazila: string;
+  units: number;
+  status: DonationRequestStatus;
+  donationDate?: string;
+  donationTime?: string;
   createdAt: Date;
 }
 
@@ -18,6 +31,21 @@ export function toPublicDonationRequest(request: PublicDonationRequestSource) {
     upazila: request.upazila,
     units: request.units,
     status: "pending" as const,
+    createdAt: request.createdAt,
+  };
+}
+
+export function toVolunteerDonationRequest(request: VolunteerDonationRequestSource) {
+  return {
+    id: request._id.toString(),
+    recipientName: request.recipientName,
+    bloodGroup: request.bloodGroup,
+    district: request.district,
+    upazila: request.upazila,
+    units: request.units,
+    status: request.status,
+    donationDate: request.donationDate,
+    donationTime: request.donationTime,
     createdAt: request.createdAt,
   };
 }

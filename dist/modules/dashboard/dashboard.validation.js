@@ -13,3 +13,6 @@ export const inventorySummaryQuerySchema = z.object({
     hospitalId: z.string().refine(ObjectId.isValid).optional(),
     bloodGroup: z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]).optional(),
 });
+export const volunteerOverviewQuerySchema = z.object({
+    period: z.enum(["daily", "weekly", "monthly"]).default("daily"),
+});

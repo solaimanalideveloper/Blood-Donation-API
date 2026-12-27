@@ -1,7 +1,7 @@
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 
-const roles = ["donor", "recipient", "hospital", "admin"] as const;
+const roles = ["donor", "recipient", "hospital", "volunteer", "admin"] as const;
 const statuses = ["active", "blocked"] as const;
 
 const pagination = {

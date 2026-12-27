@@ -1,5 +1,6 @@
 import { Router } from "express";
 import authenticate from "../../middlewares/auth.ts";
+import rbac from "../../middlewares/rbac.ts";
 import validate from "../../middlewares/validate.ts";
 import appointmentsController from "./appointments.controller.ts";
 import {
@@ -11,6 +12,7 @@ import {
 export const appointmentsRouter = Router();
 
 appointmentsRouter.use(authenticate);
+appointmentsRouter.use(rbac(["donor", "recipient", "hospital", "admin"]));
 appointmentsRouter.get("/", appointmentsController.listAppointments);
 appointmentsRouter.post(
   "/",

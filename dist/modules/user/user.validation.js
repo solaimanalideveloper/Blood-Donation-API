@@ -1,6 +1,6 @@
 import { ObjectId } from "mongodb";
 import { z } from "zod";
-const roles = ["donor", "recipient", "hospital", "admin"];
+const roles = ["donor", "recipient", "hospital", "volunteer", "admin"];
 const statuses = ["active", "blocked"];
 const pagination = {
     page: z.coerce.number().int().positive().default(1),

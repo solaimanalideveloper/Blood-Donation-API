@@ -6,6 +6,7 @@ import fundingController from "./funding.controller.js";
 import { createFundingSchema, fundingIdParamsSchema, fundingListQuerySchema, updateFundingStatusSchema, } from "./funding.validation.js";
 export const fundingRouter = Router();
 fundingRouter.use(authenticate);
+fundingRouter.use(rbac(["donor", "recipient", "hospital", "admin"]));
 fundingRouter.post("/", rbac(["donor", "recipient", "hospital", "admin"]), validate({ body: createFundingSchema }), fundingController.createFunding);
 fundingRouter.get("/", validate({ query: fundingListQuerySchema }), fundingController.listFunding);
 fundingRouter.get("/:id", validate({ params: fundingIdParamsSchema }), fundingController.getFunding);
