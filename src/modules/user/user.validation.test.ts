@@ -20,6 +20,24 @@ test("volunteer accounts can be assigned by admins but not selected at public si
   );
 });
 
+test("sign-up accepts an optional secure avatar URL", () => {
+  const account = {
+    email: "member@example.test",
+    password: "secure-password",
+    name: "Member",
+    role: "donor",
+  };
+  assert.equal(signUpSchema.safeParse(account).success, true);
+  assert.equal(
+    signUpSchema.safeParse({ ...account, avatarUrl: "https://images.example.test/avatar.png" }).success,
+    true,
+  );
+  assert.equal(
+    signUpSchema.safeParse({ ...account, avatarUrl: "javascript:alert(1)" }).success,
+    false,
+  );
+});
+
 test("profile update accepts a date-input value for last donation date", () => {
   assert.equal(
     profileUpdateSchema.safeParse({ lastDonationDate: "2025-02-02" }).success,

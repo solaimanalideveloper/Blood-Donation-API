@@ -31,6 +31,7 @@ export async function updateMyProfile(
 ) {
   const allowedFields: Record<UserRole, Array<keyof ProfileUpdate>> = {
     donor: [
+      "avatarUrl",
       "bloodGroup",
       "district",
       "upazila",
@@ -38,8 +39,8 @@ export async function updateMyProfile(
       "eligibility",
       "lastDonationDate",
     ],
-    recipient: ["bloodGroup", "district", "upazila"],
-    hospital: ["hospitalName", "district", "upazila", "contact", "licenseNumber"],
+    recipient: ["avatarUrl", "bloodGroup", "district", "upazila"],
+    hospital: ["avatarUrl", "hospitalName", "district", "upazila", "contact", "licenseNumber"],
     volunteer: ["name", "avatarUrl"],
     admin: ["name", "avatarUrl", "bloodGroup", "district", "upazila"],
   };

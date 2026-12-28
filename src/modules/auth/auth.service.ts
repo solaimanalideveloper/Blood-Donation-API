@@ -36,7 +36,12 @@ export async function signUp(input: SignUpInput, headers: IncomingHttpHeaders) {
 
     const roleUpdate = await usersCollection.updateOne(
       { email: input.email },
-      { $set: { role: input.role } },
+      {
+        $set: {
+          role: input.role,
+          ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
+        },
+      },
     );
     if (roleUpdate.matchedCount !== 1) {
       throw new AppError(

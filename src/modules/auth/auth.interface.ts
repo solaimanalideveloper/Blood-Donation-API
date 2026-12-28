@@ -14,6 +14,7 @@ export interface SignUpInput {
   email: string;
   password: string;
   name?: string;
+  avatarUrl?: string | null;
   role: Exclude<UserRole, "admin">;
 }
 
