@@ -71,11 +71,17 @@ export const updateRequestSchema = z
 
 export const requestListQuerySchema = z.object({
   ...pagination,
+  search: z.string().trim().min(1).max(200).optional(),
+  startDate: z.string().date().optional(),
+  endDate: z.string().date().optional(),
   status: requestStatusSchema.optional(),
   bloodGroup: bloodGroupSchema.optional(),
   district: z.string().trim().min(1).optional(),
   upazila: z.string().trim().min(1).optional(),
-});
+}).refine(
+  (value) => !value.startDate || !value.endDate || value.startDate <= value.endDate,
+  { path: ["endDate"], message: "endDate must be on or after startDate" },
+);
 
 export const donationListQuerySchema = z.object({
   ...pagination,

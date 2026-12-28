@@ -29,6 +29,10 @@ function objectId(id: string) {
   return new ObjectId(id);
 }
 
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 async function roleScope(actor: DonationActor) {
   if (actor.role === "admin") return {};
   if (actor.role === "donor") return { donorId: objectId(actor.id) };
@@ -124,7 +128,10 @@ export async function createRequest(
   const now = new Date();
   const request: IDonationRequest = {
     donorId: actor.role === "donor" ? objectId(actor.id) : null,
-    recipientId: actor.role === "recipient" ? objectId(actor.id) : null,
+    recipientId:
+      actor.role === "recipient" || actor.role === "admin"
+        ? objectId(actor.id)
+        : null,
     hospitalId,
     bloodGroup: input.bloodGroup,
     ...(input.division ? { division: input.division } : {}),
@@ -193,13 +200,39 @@ export async function updateRequest(
 }
 
 export async function getRequests(filters: DonationListFilters, actor: DonationActor) {
-  const query = {
+  const query: Filter<IDonationRequest> = {
     ...(await roleScope(actor)),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.bloodGroup ? { bloodGroup: filters.bloodGroup } : {}),
     ...(filters.district ? { district: filters.district } : {}),
     ...(filters.upazila ? { upazila: filters.upazila } : {}),
+    ...(filters.startDate || filters.endDate
+      ? {
+          createdAt: {
+            ...(filters.startDate
+              ? { $gte: new Date(`${filters.startDate}T00:00:00.000Z`) }
+              : {}),
+            ...(filters.endDate
+              ? { $lte: new Date(`${filters.endDate}T23:59:59.999Z`) }
+              : {}),
+          },
+        }
+      : {}),
   };
+  if (filters.search && actor.role === "admin") {
+    const searchRegex = new RegExp(escapeRegex(filters.search), "i");
+    const matchingRequesters = await db.collection("users").find(
+      { $or: [{ name: searchRegex }, { email: searchRegex }] },
+      { projection: { _id: 1 } },
+    ).toArray();
+    const requesterIds = matchingRequesters.map((requester) => requester._id);
+    query.$or = [
+      { recipientName: searchRegex },
+      ...(requesterIds.length
+        ? [{ donorId: { $in: requesterIds } }, { recipientId: { $in: requesterIds } }]
+        : []),
+    ];
+  }
   const projection = actor.role === "volunteer"
     ? {
         recipientName: 1,
@@ -236,6 +269,19 @@ export async function getRequests(filters: DonationListFilters, actor: DonationA
     ).toArray()
     : [];
   const donorById = new Map(donors.map((donor) => [donor._id.toString(), donor]));
+  const requesterIds = actor.role === "admin"
+    ? [...new Set(requests.flatMap((request) => {
+        const requesterId = request.recipientId ?? request.donorId;
+        return requesterId ? [requesterId.toString()] : [];
+      }))].map(objectId)
+    : [];
+  const requesters = requesterIds.length
+    ? await db.collection("users").find(
+        { _id: { $in: requesterIds } },
+        { projection: { name: 1 } },
+      ).toArray()
+    : [];
+  const requesterById = new Map(requesters.map((requester) => [requester._id.toString(), requester]));
   return {
     data: requests.map((request) =>
       actor.role === "volunteer"
@@ -243,6 +289,14 @@ export async function getRequests(filters: DonationListFilters, actor: DonationA
       : {
           ...request,
           id: request._id?.toString(),
+          ...(actor.role === "admin"
+            ? {
+                requesterName: (() => {
+                  const requesterId = request.recipientId ?? request.donorId;
+                  return requesterId ? requesterById.get(requesterId.toString())?.name ?? null : null;
+                })(),
+              }
+            : {}),
           ...(actor.role === "admin" && request.status === "inprogress"
             ? {
                 donorName:

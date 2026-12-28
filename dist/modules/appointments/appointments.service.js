@@ -4,9 +4,21 @@ import AppError from "../../utils/app-error.js";
 import { getOwnedHospitalIds, ownsHospitalId, } from "../../utils/hospital-access.js";
 import * as appointmentModel from "./appointments.model.js";
 import { donationRequestsCollection } from "../donation/donation.model.js";
+import { donorsCollection } from "../donor/donor.model.js";
 export async function bookAppointment(input, actor) {
-    if (actor.role !== "donor") {
+    if (actor.role !== "donor" && actor.role !== "admin") {
         throw new AppError(403, "FORBIDDEN", "Only donors can book appointments");
+    }
+    if (actor.role === "admin") {
+        const donorProfile = await donorsCollection.findOne({
+            userId: new ObjectId(actor.id),
+            adminOptIn: true,
+            availability: true,
+            eligibility: true,
+        });
+        if (!donorProfile) {
+            throw new AppError(403, "FORBIDDEN", "Opt in as an available donor before booking an appointment");
+        }
     }
     const hospitalId = new ObjectId(input.hospitalId);
     const approvedHospital = await db.collection("hospitals").findOne({

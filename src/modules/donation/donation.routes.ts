@@ -19,7 +19,7 @@ export const donationsRouter = Router();
 donationRequestsRouter.post(
   "/",
   authenticate,
-  rbac(["donor", "recipient"]),
+  rbac(["donor", "recipient", "admin"]),
   validate({ body: createRequestSchema }),
   donationController.createRequest,
 );

@@ -1,4 +1,5 @@
 import type { AccountStatus, UserRole } from "../auth/auth.interface.ts";
+import type { BloodGroup } from "../donation/donation.interface.ts";
 
 export interface UserListFilters {
   page: number;
@@ -32,4 +33,13 @@ export interface ProfileUpdate {
 export interface PersistedProfileUpdate
   extends Omit<ProfileUpdate, "lastDonationDate" | "name" | "avatarUrl"> {
   lastDonationDate?: Date | null;
+}
+
+export interface AdminDonorProfileUpdate {
+  optedIn: boolean;
+  bloodGroup: BloodGroup | null;
+  district: string;
+  upazila: string;
+  eligibility: boolean;
+  lastDonationDate: string | null;
 }

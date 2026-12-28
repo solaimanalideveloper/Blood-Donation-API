@@ -12,7 +12,15 @@ const loadAllDonors = async () => {
         },
       },
       { $unwind: "$user" },
-      { $match: { "user.status": "active", "user.role": "donor" } },
+      {
+        $match: {
+          "user.status": "active",
+          $or: [
+            { "user.role": "donor" },
+            { "user.role": "admin", adminOptIn: true },
+          ],
+        },
+      },
       {
         $project: {
           id: { $toString: "$_id" },

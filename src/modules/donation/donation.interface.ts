@@ -82,6 +82,9 @@ export interface DonationListFilters {
   limit: number;
   sortBy: "createdAt" | "updatedAt";
   sortOrder: "asc" | "desc";
+  search?: string;
+  startDate?: string;
+  endDate?: string;
   status?: DonationRequestStatus;
   bloodGroup?: BloodGroup;
   district?: string;

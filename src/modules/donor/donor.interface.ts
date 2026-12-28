@@ -12,6 +12,7 @@ export interface IDonor {
   lastDonationDate: Date | null;
   totalDonations: number;
   phone?: string | null;
+  adminOptIn?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

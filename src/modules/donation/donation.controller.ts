@@ -5,6 +5,7 @@ import {
   idParamsSchema,
   requestListQuerySchema,
 } from "./donation.validation.ts";
+import AppError from "../../utils/app-error.ts";
 
 const createRequest = async (req: Request, res: Response) => {
   const data = await donationService.createRequest(req.body, {
@@ -25,6 +26,12 @@ const updateRequest = async (req: Request, res: Response) => {
 
 const listRequests = async (req: Request, res: Response) => {
   const filters = requestListQuerySchema.parse(req.query);
+  if (
+    (filters.search || filters.startDate || filters.endDate) &&
+    req.user?.role !== "admin"
+  ) {
+    throw new AppError(403, "FORBIDDEN", "Admin access is required for these request filters");
+  }
   if (!req.user) {
     const result = await donationService.getPublicPendingRequests(filters);
     res.status(200).json(result);

@@ -7,7 +7,7 @@ import donationController from "./donation.controller.js";
 import { createRequestSchema, donationListQuerySchema, idParamsSchema, requestListQuerySchema, updateRequestSchema, updateStatusSchema, } from "./donation.validation.js";
 export const donationRequestsRouter = Router();
 export const donationsRouter = Router();
-donationRequestsRouter.post("/", authenticate, rbac(["donor", "recipient"]), validate({ body: createRequestSchema }), donationController.createRequest);
+donationRequestsRouter.post("/", authenticate, rbac(["donor", "recipient", "admin"]), validate({ body: createRequestSchema }), donationController.createRequest);
 donationRequestsRouter.patch("/:id", authenticate, rbac(["donor", "recipient", "admin"]), validate({ params: idParamsSchema, body: updateRequestSchema }), donationController.updateRequest);
 donationRequestsRouter.get("/", optionalAuth, validate({ query: requestListQuerySchema }), donationController.listRequests);
 donationRequestsRouter.get("/:id", authenticate, validate({ params: idParamsSchema }), donationController.getRequest);

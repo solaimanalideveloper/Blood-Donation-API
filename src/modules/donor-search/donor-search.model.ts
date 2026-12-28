@@ -24,7 +24,15 @@ export async function searchDonorProfiles(filters: DonorSearchFilters) {
         },
       },
       { $unwind: "$user" },
-      { $match: { "user.status": "active", "user.role": "donor" } },
+      {
+        $match: {
+          "user.status": "active",
+          $or: [
+            { "user.role": "donor" },
+            { "user.role": "admin", adminOptIn: true },
+          ],
+        },
+      },
       {
         $facet: {
           data: [

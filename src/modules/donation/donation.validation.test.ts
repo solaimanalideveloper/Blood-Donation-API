@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createRequestSchema,
+  requestListQuerySchema,
   updateRequestSchema,
 } from "./donation.validation.ts";
 
@@ -57,4 +58,25 @@ test("donation request rejects invalid time and status in edit payload", () => {
     false,
   );
   assert.equal(updateRequestSchema.safeParse({}).success, false);
+});
+
+test("admin request-list filters validate search and date ranges", () => {
+  assert.equal(
+    requestListQuerySchema.safeParse({
+      search: "donor@example.com",
+      bloodGroup: "O+",
+      status: "inprogress",
+      district: "Dhaka",
+      startDate: "2026-01-01",
+      endDate: "2026-01-31",
+    }).success,
+    true,
+  );
+  assert.equal(
+    requestListQuerySchema.safeParse({
+      startDate: "2026-02-01",
+      endDate: "2026-01-31",
+    }).success,
+    false,
+  );
 });

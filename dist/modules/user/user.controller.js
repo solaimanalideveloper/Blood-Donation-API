@@ -8,6 +8,14 @@ const updateMe = async (req, res) => {
     const result = await userService.updateMyProfile(req.user.id, req.user.role, req.body);
     res.status(200).json({ data: result, message: "Profile updated" });
 };
+const getMyDonorProfile = async (req, res) => {
+    const profile = await userService.getAdminDonorProfile(req.user.id);
+    res.status(200).json({ data: profile });
+};
+const updateMyDonorProfile = async (req, res) => {
+    const profile = await userService.updateAdminDonorProfile(req.user.id, req.body);
+    res.status(200).json({ data: profile, message: "Donor profile updated" });
+};
 const listUsers = async (req, res) => {
     const result = await userService.getUsers(userListQuerySchema.parse(req.query));
     res.status(200).json(result);
@@ -22,4 +30,12 @@ const deactivateUser = async (req, res) => {
     const result = await userService.deactivateUser(id, req.user.id);
     res.status(200).json(result);
 };
-export default { getMe, updateMe, listUsers, updateUser, deactivateUser };
+export default {
+    getMe,
+    updateMe,
+    getMyDonorProfile,
+    updateMyDonorProfile,
+    listUsers,
+    updateUser,
+    deactivateUser,
+};

@@ -4,6 +4,7 @@ import type { UserRole } from "../auth/auth.interface.ts";
 import * as userModel from "./user.model.ts";
 import type {
   PersistedProfileUpdate,
+  AdminDonorProfileUpdate,
   ProfileUpdate,
   UserListFilters,
   UserRoleStatusUpdate,
@@ -71,6 +72,34 @@ export async function updateMyProfile(
     if (!updated) throw new AppError(404, "NOT_FOUND", "Profile not found");
   }
   return { id: userId, updatedFields: updates };
+}
+
+export async function getAdminDonorProfile(userId: string) {
+  const [donorProfile, adminProfile] = await Promise.all([
+    userModel.findAdminDonorProfile(userId),
+    userModel.findProfile(userId, "admin"),
+  ]);
+  return {
+    optedIn: donorProfile?.adminOptIn === true,
+    bloodGroup: donorProfile?.bloodGroup ?? adminProfile?.bloodGroup ?? null,
+    district: donorProfile?.district ?? adminProfile?.district ?? "",
+    upazila: donorProfile?.upazila ?? adminProfile?.upazila ?? "",
+    eligibility: donorProfile?.eligibility ?? false,
+    lastDonationDate: donorProfile?.lastDonationDate?.toISOString().slice(0, 10) ?? null,
+  };
+}
+
+export async function updateAdminDonorProfile(
+  userId: string,
+  updates: AdminDonorProfileUpdate,
+) {
+  await userModel.updateAdminDonorProfile(userId, {
+    ...updates,
+    lastDonationDate: updates.lastDonationDate
+      ? new Date(`${updates.lastDonationDate}T00:00:00.000Z`)
+      : null,
+  });
+  return getAdminDonorProfile(userId);
 }
 
 export async function getUsers(filters: UserListFilters) {

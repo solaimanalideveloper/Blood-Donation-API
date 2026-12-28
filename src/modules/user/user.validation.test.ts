@@ -3,6 +3,7 @@ import test from "node:test";
 import { signUpSchema } from "../auth/auth.validation.ts";
 import {
   adminUserUpdateSchema,
+  adminDonorProfileSchema,
   profileUpdateSchema,
   userListQuerySchema,
 } from "./user.validation.ts";
@@ -66,4 +67,24 @@ test("admin profile fields and bounded user search are validated", () => {
     true,
   );
   assert.equal(userListQuerySchema.safeParse({ search: "x".repeat(101) }).success, false);
+});
+
+test("admin donor opt-in requires a valid profile and eligibility confirmation", () => {
+  const profile = {
+    optedIn: true,
+    bloodGroup: "O+",
+    district: "Dhaka",
+    upazila: "Savar",
+    eligibility: true,
+    lastDonationDate: null,
+  };
+  assert.equal(adminDonorProfileSchema.safeParse(profile).success, true);
+  assert.equal(
+    adminDonorProfileSchema.safeParse({ ...profile, eligibility: false }).success,
+    false,
+  );
+  assert.equal(
+    adminDonorProfileSchema.safeParse({ ...profile, optedIn: false, eligibility: false }).success,
+    true,
+  );
 });

@@ -52,3 +52,26 @@ export const profileUpdateSchema = z
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, "At least one field is required");
+
+export const adminDonorProfileSchema = z
+  .object({
+    optedIn: z.boolean(),
+    bloodGroup: z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]).nullable(),
+    district: z.string().trim().max(100),
+    upazila: z.string().trim().max(100),
+    eligibility: z.boolean(),
+    lastDonationDate: z.string().date().nullable(),
+  })
+  .strict()
+  .refine(
+    (profile) =>
+      !profile.optedIn ||
+      (profile.bloodGroup !== null &&
+        profile.district.length > 0 &&
+        profile.upazila.length > 0 &&
+        profile.eligibility),
+    {
+      path: ["optedIn"],
+      message: "Blood group, location and eligibility confirmation are required to opt in as a donor",
+    },
+  );

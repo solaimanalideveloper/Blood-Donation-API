@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { client, db } from "../../config/db.js";
 export const usersCollection = db.collection("users");
 const auditLogsCollection = db.collection("auditLogs");
+const donorProfilesCollection = db.collection("donorProfiles");
 const adminRoleGovernance = db.collection("adminRoleGovernance");
 function profileCollection(role) {
     if (role === "donor")
@@ -31,6 +32,27 @@ export async function findProfile(userId, role) {
     if (!collection)
         return null;
     return collection.findOne({ userId: new ObjectId(userId) });
+}
+export async function findAdminDonorProfile(userId) {
+    return donorProfilesCollection.findOne({ userId: new ObjectId(userId) });
+}
+export async function updateAdminDonorProfile(userId, fields) {
+    const id = new ObjectId(userId);
+    const now = new Date();
+    const { optedIn, ...profile } = fields;
+    return donorProfilesCollection.updateOne({ userId: id }, {
+        $set: {
+            ...profile,
+            adminOptIn: optedIn,
+            availability: optedIn,
+            updatedAt: now,
+        },
+        $setOnInsert: {
+            userId: id,
+            totalDonations: 0,
+            createdAt: now,
+        },
+    }, { upsert: true });
 }
 export async function updateUserDetails(userId, fields) {
     return usersCollection.updateOne({ _id: new ObjectId(userId) }, { $set: { ...fields, updatedAt: new Date() } });

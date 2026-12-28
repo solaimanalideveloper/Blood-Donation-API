@@ -5,9 +5,11 @@ import type {
   PersistedProfileUpdate,
   UserListFilters,
 } from "./user.interface.ts";
+import type { IDonor } from "../donor/donor.interface.ts";
 
 export const usersCollection = db.collection("users");
 const auditLogsCollection = db.collection("auditLogs");
+const donorProfilesCollection = db.collection<IDonor>("donorProfiles");
 const adminRoleGovernance = db.collection<{ _id: string; sequence: number }>(
   "adminRoleGovernance",
 );
@@ -40,6 +42,43 @@ export async function findProfile(userId: string, role: UserRole) {
   const collection = profileCollection(role);
   if (!collection) return null;
   return collection.findOne({ userId: new ObjectId(userId) });
+}
+
+export async function findAdminDonorProfile(userId: string) {
+  return donorProfilesCollection.findOne({ userId: new ObjectId(userId) });
+}
+
+export async function updateAdminDonorProfile(
+  userId: string,
+  fields: {
+    optedIn: boolean;
+    bloodGroup: IDonor["bloodGroup"];
+    district: string;
+    upazila: string;
+    eligibility: boolean;
+    lastDonationDate: Date | null;
+  },
+) {
+  const id = new ObjectId(userId);
+  const now = new Date();
+  const { optedIn, ...profile } = fields;
+  return donorProfilesCollection.updateOne(
+    { userId: id },
+    {
+      $set: {
+        ...profile,
+        adminOptIn: optedIn,
+        availability: optedIn,
+        updatedAt: now,
+      },
+      $setOnInsert: {
+        userId: id,
+        totalDonations: 0,
+        createdAt: now,
+      },
+    },
+    { upsert: true },
+  );
 }
 
 export async function updateUserDetails(

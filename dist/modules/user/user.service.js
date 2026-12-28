@@ -56,6 +56,29 @@ export async function updateMyProfile(userId, role, updates) {
     }
     return { id: userId, updatedFields: updates };
 }
+export async function getAdminDonorProfile(userId) {
+    const [donorProfile, adminProfile] = await Promise.all([
+        userModel.findAdminDonorProfile(userId),
+        userModel.findProfile(userId, "admin"),
+    ]);
+    return {
+        optedIn: donorProfile?.adminOptIn === true,
+        bloodGroup: donorProfile?.bloodGroup ?? adminProfile?.bloodGroup ?? null,
+        district: donorProfile?.district ?? adminProfile?.district ?? "",
+        upazila: donorProfile?.upazila ?? adminProfile?.upazila ?? "",
+        eligibility: donorProfile?.eligibility ?? false,
+        lastDonationDate: donorProfile?.lastDonationDate?.toISOString().slice(0, 10) ?? null,
+    };
+}
+export async function updateAdminDonorProfile(userId, updates) {
+    await userModel.updateAdminDonorProfile(userId, {
+        ...updates,
+        lastDonationDate: updates.lastDonationDate
+            ? new Date(`${updates.lastDonationDate}T00:00:00.000Z`)
+            : null,
+    });
+    return getAdminDonorProfile(userId);
+}
 export async function getUsers(filters) {
     const { users, total } = await userModel.listUsers(filters);
     return {
