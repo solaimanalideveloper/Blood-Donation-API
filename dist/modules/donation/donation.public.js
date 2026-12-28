@@ -9,7 +9,7 @@ export function toPublicDonationRequest(request) {
         createdAt: request.createdAt,
     };
 }
-export function toVolunteerDonationRequest(request) {
+export function toVolunteerDonationRequest(request, canBeMarkedDone) {
     return {
         id: request._id.toString(),
         recipientName: request.recipientName,
@@ -18,6 +18,7 @@ export function toVolunteerDonationRequest(request) {
         upazila: request.upazila,
         units: request.units,
         status: request.status,
+        canBeMarkedDone,
         donationDate: request.donationDate,
         donationTime: request.donationTime,
         createdAt: request.createdAt,

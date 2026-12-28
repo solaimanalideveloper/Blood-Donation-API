@@ -13,9 +13,11 @@ test("chatbot responds to known intents and falls back for unknown questions", (
 test("donation request validation ignores client-supplied identity fields", () => {
   const result = createRequestSchema.parse({
     bloodGroup: "O+",
+    division: "Dhaka",
     district: "Dhaka",
     upazila: "Savar",
     units: 1,
+    contactNumber: "01712345678",
     donorId: "000000000000000000000000",
     status: "done",
   });

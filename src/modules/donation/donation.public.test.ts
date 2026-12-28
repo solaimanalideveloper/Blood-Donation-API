@@ -40,10 +40,11 @@ test("volunteer request projection includes dashboard fields but excludes contac
     donationDate: "2026-12-30",
     donationTime: "14:30",
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
-  });
+  }, true);
 
   assert.deepEqual(Object.keys(result).sort(), [
     "bloodGroup",
+    "canBeMarkedDone",
     "createdAt",
     "district",
     "donationDate",
@@ -55,4 +56,5 @@ test("volunteer request projection includes dashboard fields but excludes contac
     "upazila",
   ]);
   assert.equal(result.status, "inprogress");
+  assert.equal(result.canBeMarkedDone, true);
 });

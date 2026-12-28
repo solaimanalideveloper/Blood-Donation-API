@@ -11,5 +11,6 @@ userRouter.patch("/me", validate({ body: profileUpdateSchema }), userController.
 userRouter.get("/me/donor-profile", rbac(["admin"]), userController.getMyDonorProfile);
 userRouter.patch("/me/donor-profile", rbac(["admin"]), validate({ body: adminDonorProfileSchema }), userController.updateMyDonorProfile);
 userRouter.get("/", rbac(["admin"]), validate({ query: userListQuerySchema }), userController.listUsers);
+userRouter.get("/:id", rbac(["admin"]), validate({ params: userIdParamsSchema }), userController.getUserDetails);
 userRouter.patch("/:id", rbac(["admin"]), validate({ params: userIdParamsSchema, body: adminUserUpdateSchema }), userController.updateUser);
 userRouter.delete("/:id", rbac(["admin"]), validate({ params: userIdParamsSchema }), userController.deactivateUser);

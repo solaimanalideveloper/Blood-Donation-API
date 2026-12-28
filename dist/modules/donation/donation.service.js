@@ -138,6 +138,44 @@ export async function updateRequest(id, updates, actor) {
     }
     return { ...updated, id: updated._id.toString() };
 }
+function hasDonationProfileRequirements(profile) {
+    return Boolean(profile?.bloodGroup && profile.district && profile.upazila);
+}
+async function getCompletionEligibility(requests) {
+    const eligibility = new Map(requests.map((request) => [request._id.toString(), false]));
+    const completableCandidates = requests.filter((request) => request.status === "inprogress" &&
+        request.donorId &&
+        request.hospitalId);
+    if (!completableCandidates.length)
+        return eligibility;
+    const donorIds = [...new Map(completableCandidates.map((request) => [
+            request.donorId.toString(),
+            request.donorId,
+        ])).values()];
+    const [users, profiles, inventory] = await Promise.all([
+        db.collection("users").find({ _id: { $in: donorIds } }, { projection: { _id: 1 } }).toArray(),
+        db.collection("donorProfiles").find({ userId: { $in: donorIds } }, { projection: { userId: 1, bloodGroup: 1, district: 1, upazila: 1 } }).toArray(),
+        inventoryCollection.find({
+            $or: completableCandidates.map((request) => ({
+                hospitalId: request.hospitalId,
+                bloodGroup: request.bloodGroup,
+                units: { $gte: request.units },
+            })),
+        }, { projection: { hospitalId: 1, bloodGroup: 1, units: 1 } }).toArray(),
+    ]);
+    const existingDonors = new Set(users.map((user) => user._id.toString()));
+    const profileByDonorId = new Map(profiles.map((profile) => [profile.userId.toString(), profile]));
+    for (const request of completableCandidates) {
+        const donorId = request.donorId.toString();
+        const inventoryAvailable = inventory.some((item) => item.hospitalId.equals(request.hospitalId) &&
+            item.bloodGroup === request.bloodGroup &&
+            item.units >= request.units);
+        eligibility.set(request._id.toString(), existingDonors.has(donorId) &&
+            hasDonationProfileRequirements(profileByDonorId.get(donorId) ?? null) &&
+            inventoryAvailable);
+    }
+    return eligibility;
+}
 export async function getRequests(filters, actor) {
     const query = {
         ...(await roleScope(actor)),
@@ -177,6 +215,8 @@ export async function getRequests(filters, actor) {
             upazila: 1,
             units: 1,
             status: 1,
+            donorId: 1,
+            hospitalId: 1,
             donationDate: 1,
             donationTime: 1,
             createdAt: 1,
@@ -210,9 +250,12 @@ export async function getRequests(filters, actor) {
         ? await db.collection("users").find({ _id: { $in: requesterIds } }, { projection: { name: 1 } }).toArray()
         : [];
     const requesterById = new Map(requesters.map((requester) => [requester._id.toString(), requester]));
+    const completionEligibility = actor.role === "volunteer"
+        ? await getCompletionEligibility(requests)
+        : new Map();
     return {
-        data: requests.map((request) => actor.role === "volunteer"
-            ? toVolunteerDonationRequest(request)
+        data: await Promise.all(requests.map(async (request) => actor.role === "volunteer"
+            ? toVolunteerDonationRequest(request, completionEligibility.get(request._id.toString()) ?? false)
             : {
                 ...request,
                 id: request._id?.toString(),
@@ -238,7 +281,7 @@ export async function getRequests(filters, actor) {
                             null,
                     }
                     : {}),
-            }),
+            })),
         meta: {
             page: filters.page,
             limit: filters.limit,
@@ -289,7 +332,8 @@ export async function getRequestById(id, actor) {
         throw new AppError(403, "FORBIDDEN", "You cannot access this donation request");
     }
     if (actor.role === "volunteer") {
-        return toVolunteerDonationRequest(request);
+        const eligibility = await getCompletionEligibility([request]);
+        return toVolunteerDonationRequest(request, eligibility.get(request._id.toString()) ?? false);
     }
     return { ...request, id: request._id.toString() };
 }
@@ -373,9 +417,7 @@ async function createDonationForRequest(request, session) {
     if (!user || !profile) {
         throw new AppError(409, "CONFLICT", "The donor profile is incomplete");
     }
-    if (!profile.bloodGroup ||
-        !profile.district ||
-        !profile.upazila) {
+    if (!hasDonationProfileRequirements(profile)) {
         throw new AppError(409, "CONFLICT", "The donor must complete their profile first");
     }
     const now = new Date();

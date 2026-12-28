@@ -20,6 +20,11 @@ const listUsers = async (req, res) => {
     const result = await userService.getUsers(userListQuerySchema.parse(req.query));
     res.status(200).json(result);
 };
+const getUserDetails = async (req, res) => {
+    const { id } = userIdParamsSchema.parse(req.params);
+    const result = await userService.getAdminUserDetails(id);
+    res.status(200).json({ data: result });
+};
 const updateUser = async (req, res) => {
     const { id } = userIdParamsSchema.parse(req.params);
     const result = await userService.updateUser(id, req.user.id, req.body);
@@ -36,6 +41,7 @@ export default {
     getMyDonorProfile,
     updateMyDonorProfile,
     listUsers,
+    getUserDetails,
     updateUser,
     deactivateUser,
 };

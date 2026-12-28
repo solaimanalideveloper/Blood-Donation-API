@@ -12,7 +12,7 @@
     "import:hospitals": "tsx src/scripts/import-hospitals.ts --dry-run",
     "import:hospitals:dry": "tsx src/scripts/import-hospitals.ts --dry-run",
     "import:hospitals:actual": "tsx src/scripts/import-hospitals.ts --actual",
-    "test": "tsx --test src/middlewares/rbac.test.ts src/modules/chatbot/chatbot.service.test.ts src/modules/donation/donation.rules.test.ts src/modules/donation/donation.public.test.ts src/modules/user/user.validation.test.ts"
+    "test": "node --experimental-test-module-mocks --import tsx --test src/middlewares/rbac.test.ts src/modules/chatbot/chatbot.service.test.ts src/modules/donation/donation.rules.test.ts src/modules/donation/donation.public.test.ts src/modules/donation/donation.routes.test.ts src/modules/user/user.validation.test.ts"
   },
   "keywords": [],
   "author": "",
