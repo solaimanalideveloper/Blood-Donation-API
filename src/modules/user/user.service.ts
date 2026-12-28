@@ -123,6 +123,28 @@ export async function getUsers(filters: UserListFilters) {
   };
 }
 
+export async function getAdminUserDetails(userId: string) {
+  const user = await userModel.findUserById(userId);
+  if (!user) throw new AppError(404, "NOT_FOUND", "User not found");
+  const profile = await userModel.findProfile(userId, user.role);
+  return {
+    id: user._id.toString(),
+    email: user.email,
+    name: user.name ?? null,
+    avatarUrl: user.avatarUrl ?? null,
+    role: user.role,
+    status: user.status,
+    createdAt: user.createdAt,
+    profile: profile
+      ? Object.fromEntries(
+          Object.entries(profile).filter(
+            ([key]) => !["_id", "userId", "createdAt", "updatedAt"].includes(key),
+          ),
+        )
+      : null,
+  };
+}
+
 export async function updateUser(
   targetId: string,
   actorId: string,

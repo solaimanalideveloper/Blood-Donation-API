@@ -33,6 +33,12 @@ userRouter.get(
   validate({ query: userListQuerySchema }),
   userController.listUsers,
 );
+userRouter.get(
+  "/:id",
+  rbac(["admin"]),
+  validate({ params: userIdParamsSchema }),
+  userController.getUserDetails,
+);
 userRouter.patch(
   "/:id",
   rbac(["admin"]),
