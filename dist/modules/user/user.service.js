@@ -19,6 +19,7 @@ export async function getMyProfile(userId, role) {
 export async function updateMyProfile(userId, role, updates) {
     const allowedFields = {
         donor: [
+            "avatarUrl",
             "bloodGroup",
             "district",
             "upazila",
@@ -26,8 +27,8 @@ export async function updateMyProfile(userId, role, updates) {
             "eligibility",
             "lastDonationDate",
         ],
-        recipient: ["bloodGroup", "district", "upazila"],
-        hospital: ["hospitalName", "district", "upazila", "contact", "licenseNumber"],
+        recipient: ["avatarUrl", "bloodGroup", "district", "upazila"],
+        hospital: ["avatarUrl", "hospitalName", "district", "upazila", "contact", "licenseNumber"],
         volunteer: ["name", "avatarUrl"],
         admin: ["name", "avatarUrl", "bloodGroup", "district", "upazila"],
     };

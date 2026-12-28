@@ -31,7 +31,12 @@ export async function signUp(input, headers) {
             headers: fromNodeHeaders(headers),
             returnHeaders: true,
         });
-        const roleUpdate = await usersCollection.updateOne({ email: input.email }, { $set: { role: input.role } });
+        const roleUpdate = await usersCollection.updateOne({ email: input.email }, {
+            $set: {
+                role: input.role,
+                ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
+            },
+        });
         if (roleUpdate.matchedCount !== 1) {
             throw new AppError(500, "INTERNAL_SERVER_ERROR", "Could not assign the new account role");
         }

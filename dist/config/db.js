@@ -1,6 +1,9 @@
 import { MongoClient } from "mongodb";
 import { getMongoUri } from "./env.js";
-export const client = new MongoClient(getMongoUri());
+export const client = new MongoClient(getMongoUri(), {
+    serverSelectionTimeoutMS: 5_000,
+    connectTimeoutMS: 5_000,
+});
 export async function connectToMongoDB() {
     await client.connect();
     console.log("Connected to MongoDB");
