@@ -1,853 +1,177 @@
-# Blood Donation API
+# LifeDrop — Backend API
 
-## Project Overview
+LifeDrop হলো রক্তদাতা, রক্তের প্রয়োজন থাকা ব্যক্তি, হাসপাতাল ও volunteer-দের জন্য একটি blood-donation coordination application। এই folder-এ Express API, MongoDB persistence, authentication, authorization এবং payment integration আছে। Frontend-এর বিবরণও নিচে দেওয়া হয়েছে, কারণ দুই project একসঙ্গে কাজ করে।
 
-This is the REST API for the Blood Donation Management System. It provides session authentication, role-based authorization, donation and donor management, hospitals, inventory, appointments, funding, Stripe payments, contact messages, dashboard statistics, and chatbot support.
+## Project map
 
-## API Architecture
-
-- Express 5 application in `src/app.ts`
-- MongoDB/Mongoose persistence
-- Better Auth sessions
-- Zod request validation
-- Middleware for CORS, Helmet, rate limiting, authentication, RBAC, and errors
-- Module-based routes under `src/modules`
-- REST API base path: `/api/v1`
-- Health endpoint: `/health`
-
-## Technology Stack
-
-- Node.js
-- TypeScript
-- Express.js
-- MongoDB and Mongoose
-- Better Auth
-- Zod
-- Stripe
-- Helmet
-- CORS
-- express-rate-limit
-
-## Main API Modules
-
-| Module | Responsibility |
+| Folder | দায়িত্ব |
 |---|---|
-| Auth/User | Registration, session login/logout, profile, admin user management |
-| Donor/Donor Search | Public and filtered donor discovery |
-| Donation | Donation requests, responses, status lifecycle, donation records |
-| Hospital | Hospital records and approval workflow |
-| Inventory | Hospital blood inventory and stock adjustments |
-| Appointments | Appointment creation and status management |
-| Dashboard | Statistics and inventory summaries |
-| Funding/Payment | Funding records, Stripe Checkout, webhook handling |
-| Contact | Public submissions and admin inbox/status workflow |
-| Chatbot | Rule-based chatbot endpoint |
+| `Blood-Donation-API/` | Express 5 + TypeScript REST API, Better Auth session, MongoDB, Stripe ও domain modules |
+| `Blood-Donation-WEB/` | Next.js App Router UI, role dashboard, API client এবং Gemini chatbot server route |
 
-## Installation
+Frontend-এর API client `NEXT_PUBLIC_API_URL` থেকে API origin নেয় এবং `/api/v1` prefix-এ cookie credentials-সহ request পাঠায়। API-ই user role, ownership, account status এবং business rules-এর final authority।
+
+## Role ও permission
+
+| Role | API-তে যা করতে পারে |
+|---|---|
+| **Admin** | User list/detail/role/status manage ও deactivate; সব request review/manage; hospital approve/reject/edit/delete; admin ও volunteer dashboard data দেখা; inventory, funding/payment এবং contact inbox manage। Admin-এর জন্য donor profile opt-in ও request/appointment flow-ও আছে। |
+| **Donor** | নিজের profile ও donor availability manage; request create/edit/delete (ownership এবং status অনুযায়ী); public pending request দেখা এবং নিজের request ছাড়া অন্য pending request accept করা; donor search, funding ও appointment workflow ব্যবহার। |
+| **Volunteer** | সব donation request দেখা এবং অনুমোদিত status transition করা; volunteer overview ও aggregate statistics দেখা। Request create/edit/delete করতে পারে না। `done` transition কেবল backend eligibility check পাস করলে সম্ভব। |
+| **Recipient** | নিজের request এবং funding/appointment-সম্পর্কিত অনুমোদিত workflow ব্যবহার। |
+| **Hospital** | অনুমোদিত hospital/inventory/appointment ও সংশ্লিষ্ট request workflow ব্যবহার; অন্য hospital-এর inventory পরিবর্তন করতে পারে না। |
+
+Signup-এ `donor`, `recipient`, `hospital` role বেছে নেওয়া যায়; account status default `active`। `admin`/`volunteer` role public signup দিয়ে দেওয়া হয় না—privileged role admin-side setup দিয়ে assign করতে হয়। API-তে role check ছাড়াও ownership, blocked status এবং request state যাচাই হয়।
+
+## Backend architecture
+
+```text
+src/
+  app.ts                 Express middleware ও route mounting
+  server.ts              MongoDB connect, indexes তৈরি, server start
+  config/                environment, auth, database, indexes, Stripe setup
+  middlewares/           authentication, optional auth, RBAC, validation, errors
+  modules/               auth, user, donor, donation, hospital, inventory,
+                         appointments, dashboard, funding, payment,
+                         contact, chatbot
+  routes/index.ts        /api/v1 resource routers
+  scripts/               admin seed ও hospital import utilities
+```
+
+প্রতিটি feature module-এ routes/controller/service/model/validation/interface আলাদা থাকে। Route middleware সাধারণত session authentication → RBAC → Zod validation → controller/service ক্রমে কাজ করে। `server.ts` startup-এ MongoDB connect ও database indexes নিশ্চিত করে, তারপর Express app চালু করে।
+
+## API conventions
+
+- Base URL (local): `http://localhost:5000`
+- REST prefix: `/api/v1`
+- Better Auth handler: `/api/auth/*`
+- Health check: `GET /health`
+- JSON success response সাধারণত `{ "data": ..., "meta": ... }`; list response-এ pagination metadata থাকে।
+- Error response `{ "error": { "code": "...", "message": "...", "details": ... } }` আকারে হয়।
+- Query/body/route params Zod schema দিয়ে validate হয়; protected route-এ session cookie পাঠাতে হবে।
+- Password, API key, card data বা secret কোনো log/documentation-এ রাখা যাবে না।
+
+## Endpoint index
+
+`*` দিয়ে চিহ্নিত route-গুলো authentication চায়। Role-specific restriction, ownership এবং input schema-ও server-side-এ প্রয়োগ হয়।
+
+| Resource | Route | Access / কাজ |
+|---|---|---|
+| Auth | `POST /api/v1/auth/sign-up` | Public; donor/recipient/hospital account তৈরি |
+| Auth | `POST /api/v1/auth/sign-in` | Public; Better Auth session তৈরি |
+| Auth | `POST /api/v1/auth/sign-out`, `GET /api/v1/auth/me` | `*`; logout ও বর্তমান user |
+| Auth | `POST /api/v1/auth/password-reset` | Public request; production email delivery configured নয় |
+| Users | `GET/PATCH /api/v1/users/me` | `*`; নিজের profile দেখা/update |
+| Users | `GET /api/v1/users/me/donor-profile`, `PATCH /api/v1/users/me/donor-profile` | Admin; admin donor availability |
+| Users | `GET /api/v1/users`, `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id`, `DELETE /api/v1/users/:id` | Admin; user management/deactivation |
+| Donors | `GET /api/v1/donors` | Public; active donor ও opted-in admin profile-এর সীমিত fields |
+| Donors | `GET /api/v1/donors/search` | Public; blood group/location/availability filter; search projection-এ contact তথ্য নেই |
+| Donation requests | `POST /api/v1/donation-requests` | `*`; donor/recipient/admin; request owner server session থেকে নির্ধারিত |
+| Donation requests | `PATCH /api/v1/donation-requests/:id`, `DELETE /api/v1/donation-requests/:id` | `*`; donor/recipient/admin; ownership/admin ও request-state check |
+| Donation requests | `GET /api/v1/donation-requests` | Optional auth; public-safe projection অথবা authenticated role-scoped list |
+| Donation requests | `GET /api/v1/donation-requests/fundable` | Public; শুধু `pending` request-এর সীমিত fields |
+| Donation requests | `GET /api/v1/donation-requests/:id` | `*`; private details; access policy server-side |
+| Donation requests | `PATCH /api/v1/donation-requests/:id/status` | `*`; donor/recipient/hospital/volunteer/admin; role, ownership ও state-machine transition check |
+| Donations | `GET /api/v1/donations`, `GET /api/v1/donations/:id` | `*`; authorized donation records |
+| Hospitals | `GET /api/v1/hospitals`, `GET /api/v1/hospitals/:id` | Public/optional auth; approved public listing; admin pending records-ও দেখতে পারে |
+| Hospitals | `POST /api/v1/hospitals` | `*`; hospital submission |
+| Hospitals | `PATCH /api/v1/hospitals/:id/status`, `PATCH /api/v1/hospitals/:id`, `DELETE /api/v1/hospitals/:id` | Admin; moderation/edit/deactivate workflow |
+| Hospitals | `GET /api/v1/hospitals/admin/reports`, `GET /api/v1/hospitals/admin/duplicates` | Admin; reports ও duplicate review |
+| Hospitals | `POST /api/v1/hospitals/:id/reports` | `*`; hospital report submission |
+| Inventory | `GET /api/v1/inventory`, `POST /api/v1/inventory`, `PATCH /api/v1/inventory/:id` | Hospital/Admin; service-level hospital ownership validation |
+| Appointments | `GET/POST /api/v1/appointments`, `PATCH /api/v1/appointments/:id/status` | `*`; appointment list, book ও status update |
+| Dashboard | `GET /api/v1/dashboard/stats` | `*`; role-scoped dashboard aggregates |
+| Dashboard | `GET /api/v1/dashboard/inventory-summary` | Admin/Hospital |
+| Dashboard | `GET /api/v1/dashboard/admin-overview` | Admin; users, funding, request activity |
+| Dashboard | `GET /api/v1/dashboard/volunteer-overview` | Volunteer; aggregate overview ও trends |
+| Funding | `POST/GET /api/v1/funding`, `GET /api/v1/funding/:id`, `PATCH /api/v1/funding/:id/status` | `*`; funding records, owner/role checks |
+| Payments | `POST /api/v1/payments/checkout`, `GET /api/v1/payments/:sessionId` | `*`; checkout তৈরি ও payment status দেখা |
+| Payments | `POST /api/v1/webhooks/stripe` | Stripe webhook; raw payload signature verification ও duplicate event protection |
+| Contact | `POST /api/v1/contact` | Public/optional auth; rate-limited message submission |
+| Contact | `GET /api/v1/contact`, `PATCH /api/v1/contact/:id/status` | Admin; inbox, filtering, status workflow |
+| Rule-based chatbot | `POST /api/v1/chatbot/message` | Public, rate-limited FAQ endpoint |
+
+`GET /` API-এর basic greeting দেয়। এটি frontend landing page নয়; frontend landing page Next.js app-এ `/`।
+
+## Donation, inventory ও payment lifecycle
+
+- Request status: `pending → inprogress → done`; cancellation অনুমোদিত non-terminal status থেকে হতে পারে। `done`/`canceled` terminal।
+- Donor-এর accept action `pending` request-এ; requester নিজে নিজের request accept করতে পারে না, blocked user-ও পারে না।
+- Volunteer-এর completion action donor, donor profile, hospital এবং stock eligibility যাচাই করে।
+- `done` completion-এর সময় inventory ও donation record update-এর জন্য backend transaction logic আছে; MongoDB deployment-এ transaction support (replica set) প্রয়োজন।
+- Funding/payment status client-এর দেওয়া amount/status দিয়ে বিশ্বাস করা হয় না। Checkout amount funding record থেকে হিসাব হয়; Stripe webhook signature validate করে payment/funding update করে।
+- Stripe keys/webhook secret শুধু API server environment-এ থাকবে।
+
+## Frontend: routes ও user-facing কাজ
+
+### Public/auth routes
+
+`/` landing page, pending request preview, featured/how-it-works ও contact form; `/login`; `/register`; `/donation-requests` pending request list; `/donation-requests/[id]` login-protected details/donate confirmation; `/search-donors`; `/hospitals`, `/hospitals/[id]`, `/hospitals/add`; `/contact`; `/chatbot`.
+
+### Dashboard routes
+
+- Shared: `/dashboard`, `/dashboard/profile`, `/dashboard/funding`, `/dashboard/chatbot`
+- Donor: `/dashboard/create-donation-request`, `/dashboard/my-donation-requests`, `/dashboard/my-donation-requests/[id]/edit`
+- Volunteer: `/dashboard/all-blood-donation-request`
+- Admin: `/dashboard/admin`, `/dashboard/admin/users`, `/dashboard/admin/users/[id]`, `/dashboard/admin/requests`, `/dashboard/admin/donation-requests`, `/dashboard/admin/funding`, `/dashboard/admin/hospitals`, `/dashboard/contacts`
+- Payment: `/payment-checkout`, `/payment-status`
+
+Frontend-এর `DashboardLayout` responsive sidebar, role navigation, profile menu এবং logout দেয়। UI route guard ব্যবহার করলেও আসল permission API middleware-এ enforce হয়।
+
+## Chatbot integration
+
+Frontend-এর `/chatbot`, `/dashboard/chatbot` UI `Blood-Donation-WEB/app/api/chat/route.ts`-এর `POST /api/chat` call করে। এই Next.js server route Gemini API key server-side-এ ব্যবহার করে, request/session checks ও rate limit প্রয়োগ করে এবং medical advice-এর জন্য healthcare professional-এর কাছে পাঠায়। এটি Express-এর `/api/v1/chatbot/message` rule-based FAQ endpoint থেকে আলাদা integration—দুটিকে এক endpoint ধরে নেওয়া যাবে না।
+
+## Local setup
 
 ```bash
 cd Blood-Donation-API
 npm install
-```
-
-## API ব্যবহার বিধি
-
-- **Base URL (development):** `http://localhost:5000`
-- **API prefix:** `/api/v1`
-- **Content-Type:** `application/json`
-- **সফল response:**
-  ```json
-  {
-    "data": {},
-    "meta": {
-      "page": 1,
-      "limit": 10,
-      "total": 10
-    }
-  }
-  ```
-- **Error response:**
-  ```json
-  {
-    "error": {
-      "code": "VALIDATION_ERROR",
-      "message": "Invalid request body",
-      "details": []
-    }
-  }
-  ```
-- Authentication-protected endpoint-এ browser session cookie বা Better Auth session header পাঠাতে হবে।
-- `admin`, `donor`, `recipient`, `hospital` role অনুযায়ী কিছু endpoint সীমিত।
-
----
-
-## সব API-এর সম্পূর্ণ URL
-
-নিচের URL-গুলো local server-এর জন্য। `:id` এবং `:sessionId`-এর জায়গায় প্রকৃত ID বা session ID বসান। Request body ও permission-এর বিস্তারিত পরের API বিভাগগুলোতে দেওয়া আছে।
-
-### Authentication
-
-- `POST http://localhost:5000/api/v1/auth/sign-up`
-- `POST http://localhost:5000/api/v1/auth/sign-in`
-- `POST http://localhost:5000/api/v1/auth/sign-out`
-- `POST http://localhost:5000/api/v1/auth/password-reset`
-- `GET http://localhost:5000/api/v1/auth/me`
-
-### Users
-
-- `GET http://localhost:5000/api/v1/users/me`
-- `PATCH http://localhost:5000/api/v1/users/me`
-- `GET http://localhost:5000/api/v1/users`
-- `PATCH http://localhost:5000/api/v1/users/:id`
-- `DELETE http://localhost:5000/api/v1/users/:id`
-
-### Donors
-
-- `GET http://localhost:5000/api/v1/donors`
-- `GET http://localhost:5000/api/v1/donors/search`
-
-### Donation requests
-
-- `POST http://localhost:5000/api/v1/donation-requests`
-- `GET http://localhost:5000/api/v1/donation-requests`
-- `GET http://localhost:5000/api/v1/donation-requests/:id`
-- `PATCH http://localhost:5000/api/v1/donation-requests/:id/status`
-
-### Donations
-
-- `GET http://localhost:5000/api/v1/donations`
-- `GET http://localhost:5000/api/v1/donations/:id`
-
-### Hospitals
-
-- `GET http://localhost:5000/api/v1/hospitals`
-- `POST http://localhost:5000/api/v1/hospitals`
-- `PATCH http://localhost:5000/api/v1/hospitals/:id/status`
-
-### Dashboard
-
-- `GET http://localhost:5000/api/v1/dashboard/stats`
-- `GET http://localhost:5000/api/v1/dashboard/inventory-summary`
-
-### Funding
-
-- `POST http://localhost:5000/api/v1/funding`
-- `GET http://localhost:5000/api/v1/funding`
-- `GET http://localhost:5000/api/v1/funding/:id`
-- `PATCH http://localhost:5000/api/v1/funding/:id/status`
-
-### Payments এবং Stripe webhook
-
-- `POST http://localhost:5000/api/v1/payments/checkout`
-- `GET http://localhost:5000/api/v1/payments/:sessionId`
-- `POST http://localhost:5000/api/v1/webhooks/stripe`
-
-### Contact
-
-- `POST http://localhost:5000/api/v1/contact`
-- `GET http://localhost:5000/api/v1/contact`
-- `PATCH http://localhost:5000/api/v1/contact/:id/status`
-
-### Chatbot
-
-- `POST http://localhost:5000/api/v1/chatbot/message`
-
-### Inventory
-
-- `GET http://localhost:5000/api/v1/inventory`
-- `POST http://localhost:5000/api/v1/inventory`
-- `PATCH http://localhost:5000/api/v1/inventory/:id`
-
-### Appointments
-
-- `GET http://localhost:5000/api/v1/appointments`
-- `POST http://localhost:5000/api/v1/appointments`
-- `PATCH http://localhost:5000/api/v1/appointments/:id/status`
-
----
-
-## ১. Authentication API
-
-### ১.১ Sign up
-
-```http
-POST /api/v1/auth/sign-up
-```
-
-```json
-{
-  "email": "donor@example.com",
-  "name": "Blood Donor",
-  "role": "donor"
-}
-```
-
-Send the account password through the normal secure request field. Do not include passwords in documentation or logs.
-
-`role`-এর allowed value: `donor`, `recipient`, `hospital`। এটি public endpoint।
-
-### ১.২ Sign in
-
-```http
-POST /api/v1/auth/sign-in
-```
-
-```json
-{
-  "email": "donor@example.com"
-}
-```
-
-সফল হলে Better Auth session cookie তৈরি হবে।
-
-### ১.৩ Signed-in user দেখুন
-
-```http
-GET /api/v1/auth/me
-```
-
-Authentication প্রয়োজন।
-
-### ১.৪ Sign out
-
-```http
-POST /api/v1/auth/sign-out
-```
-
-Authentication প্রয়োজন।
-
-### ১.৫ Password reset request
-
-```http
-POST /api/v1/auth/password-reset
-```
-
-```json
-{
-  "email": "donor@example.com"
-}
-```
-
----
-
-## ২. User API
-
-### ২.১ নিজের profile দেখুন
-
-```http
-GET /api/v1/users/me
-```
-
-Authentication প্রয়োজন।
-
-### ২.২ নিজের profile update করুন
-
-```http
-PATCH /api/v1/users/me
-```
-
-```json
-{
-  "bloodGroup": "A+",
-  "district": "Dhaka",
-  "upazila": "Dhanmondi",
-  "availability": true,
-  "eligibility": true,
-  "lastDonationDate": "2026-01-15",
-  "contact": "01700000000"
-}
-```
-
-একই endpoint দিয়ে `hospitalName`, `licenseNumber` ও অন্যান্য allowed profile field update করা যাবে।
-
-### ২.৩ সব user দেখুন
-
-```http
-GET /api/v1/users?page=1&limit=10&role=donor&status=active&sortBy=createdAt&sortOrder=desc
-```
-
-শুধু `admin`।
-
-### ২.৪ Admin দিয়ে কোনো user update করুন
-
-```http
-PATCH /api/v1/users/:id
-```
-
-```json
-{
-  "role": "donor",
-  "status": "blocked"
-}
-```
-
-`role` এবং `status`-এর মধ্যে অন্তত একটি field পাঠাতে হবে। শুধু `admin`।
-
-### ২.৫ User deactivate করুন
-
-```http
-DELETE /api/v1/users/:id
-```
-
-শুধু `admin`।
-
----
-
-## ৩. Donor API
-
-### ৩.১ Donor search
-
-```http
-GET /api/v1/donors/search?bloodGroup=A%2B&district=Dhaka&upazila=Dhanmondi&availability=true&page=1&limit=10&sortOrder=desc
-```
-
-Allowed filter: `bloodGroup`, `district`, `upazila`, `availability`, `page`, `limit`, `sortBy`, `sortOrder`।
-
-### ৩.২ সব donor দেখুন
-
-```http
-GET /api/v1/donors
-```
-
----
-
-## ৪. Donation Request API
-
-### ৪.১ Blood donation request তৈরি করুন
-
-```http
-POST /api/v1/donation-requests
-```
-
-Authentication প্রয়োজন। Allowed role: `donor`, `recipient`।
-
-```json
-{
-  "bloodGroup": "A+",
-  "district": "Dhaka",
-  "upazila": "Dhanmondi",
-  "units": 2,
-  "hospitalId": "507f1f77bcf86cd799439011",
-  "appointmentId": "507f1f77bcf86cd799439012"
-}
-```
-
-`hospitalId` ও `appointmentId` optional।
-
-### ৪.২ Donation request list
-
-```http
-GET /api/v1/donation-requests?page=1&limit=10&status=pending&bloodGroup=A%2B&district=Dhaka&upazila=Dhanmondi
-```
-
-Authentication প্রয়োজন।
-
-### ৪.৩ Funding-এর জন্য active request list
-
-```http
-GET /api/v1/donation-requests/fundable?page=1&limit=50&sortOrder=desc
-```
-
-Authentication প্রয়োজন নেই। শুধু `pending` ও `inprogress` request এবং সীমিত public fields ফেরত দেয়। `bloodGroup`, `district`, ও `upazila` দিয়েও filter করা যায়।
-
-### ৪.৪ নির্দিষ্ট donation request
-
-```http
-GET /api/v1/donation-requests/:id
-```
-
-Authentication প্রয়োজন।
-
-### ৪.৫ Request status update
-
-```http
-PATCH /api/v1/donation-requests/:id/status
-```
-
-```json
-{
-  "status": "inprogress"
-}
-```
-
-Allowed status: `pending`, `inprogress`, `done`, `canceled`। Allowed role: `donor`, `recipient`, `hospital`, `admin`।
-
----
-
-## ৫. Donation API
-
-### ৫.১ Donation list
-
-```http
-GET /api/v1/donations?page=1&limit=10&bloodGroup=A%2B&donorId=507f1f77bcf86cd799439011&hospitalId=507f1f77bcf86cd799439012
-```
-
-Authentication প্রয়োজন।
-
-### ৫.২ নির্দিষ্ট donation
-
-```http
-GET /api/v1/donations/:id
-```
-
-Authentication প্রয়োজন।
-
----
-
-## ৬. Hospital API
-
-### ৬.১ Hospital list
-
-```http
-GET /api/v1/hospitals?divisionId=dhaka&districtId=dhaka&upazilaId=dhanmondi&status=approved&page=1&limit=10
-```
-
-Public endpoint। `status`-এর allowed value: `approved`, `pending`, `rejected`, `all`।
-
-### ৬.২ Hospital তৈরি
-
-```http
-POST /api/v1/hospitals
-```
-
-```json
-{
-  "name": "City General Hospital",
-  "divisionId": "dhaka",
-  "districtId": "dhaka",
-  "upazilaId": "dhanmondi"
-}
-```
-
-Authentication প্রয়োজন। Allowed role: `donor`, `recipient`, `hospital`, `admin`।
-
-### ৬.৩ Hospital approval status update
-
-```http
-PATCH /api/v1/hospitals/:id/status
-```
-
-```json
-{
-  "status": "approved"
-}
-```
-
-Allowed status: `approved`, `rejected`। শুধু `admin`।
-
----
-
-## ৭. Dashboard API
-
-### ৭.১ Dashboard statistics
-
-```http
-GET /api/v1/dashboard/stats?startDate=2026-01-01&endDate=2026-12-31&hospitalId=507f1f77bcf86cd799439011
-```
-
-Authentication প্রয়োজন।
-
-### ৭.২ Inventory summary
-
-```http
-GET /api/v1/dashboard/inventory-summary?hospitalId=507f1f77bcf86cd799439011&bloodGroup=A%2B
-```
-
-Authentication প্রয়োজন।
-
----
-
-## ৮. Funding API
-
-### ৮.১ Funding তৈরি
-
-```http
-POST /api/v1/funding
-```
-
-```json
-{
-  "requestId": "507f1f77bcf86cd799439011",
-  "amount": 1000,
-  "currency": "BDT",
-  "purpose": "Emergency blood request"
-}
-```
-
-Authentication প্রয়োজন। Allowed role: `donor`, `recipient`, `hospital`, `admin`।
-
-### ৮.২ Funding list
-
-```http
-GET /api/v1/funding?page=1&limit=10&status=paid&sortBy=createdAt&sortOrder=desc
-```
-
-Authentication প্রয়োজন।
-
-### ৮.৩ নির্দিষ্ট funding
-
-```http
-GET /api/v1/funding/:id
-```
-
-Authentication প্রয়োজন।
-
-### ৮.৪ Funding status update
-
-```http
-PATCH /api/v1/funding/:id/status
-```
-
-```json
-{
-  "status": "paid"
-}
-```
-
-Allowed status: `pledged`, `paid`, `partially_refunded`, `refunded`, `failed`।
-
----
-
-## ৯. Payment API
-
-### ৯.১ Stripe checkout session তৈরি
-
-```http
-POST /api/v1/payments/checkout
-```
-
-```json
-{
-  "fundingId": "507f1f77bcf86cd799439011"
-}
-```
-
-Authentication প্রয়োজন। Allowed role: `donor`, `recipient`, `hospital`, `admin`। মূল্য ও currency সার্ভার funding record থেকে নেয়; client-supplied amount গ্রহণ করা হয় না। সফল response-এ Checkout URL ও session ID থাকে।
-
-### ৯.২ Payment/session দেখুন
-
-```http
-GET /api/v1/payments/:sessionId
-```
-
-Authentication প্রয়োজন।
-
-### ৯.৩ Stripe webhook
-
-```http
-POST /api/v1/webhooks/stripe
-```
-
-এটি সরাসরি Stripe webhook থেকে Stripe signature সহ কল হবে। এটি public server route হলেও webhook secret দ্বারা যাচাই করতে হবে।
-
----
-
-## ১০. Contact API
-
-### ১০.১ Contact message পাঠান
-
-```http
-POST /api/v1/contact
-```
-
-```json
-{
-  "name": "Example User",
-  "email": "user@example.com",
-  "subject": "Need information",
-  "message": "Please provide donation process details."
-}
-```
-
-Public endpoint হলেও optional authentication middleware আছে।
-
-### ১০.২ Contact message list
-
-```http
-GET /api/v1/contact?page=1&limit=10&status=new
-```
-
-Authentication প্রয়োজন। শুধু `admin`।
-
-ফলাফলে sender-এর `name`, `email`, `subject`, পূর্ণ `message`, `status` এবং `createdAt` থাকে। `page`, `limit` ও `status` দিয়ে তালিকা সীমিত করা যায়।
-
-### ১০.৩ Contact status update
-
-```http
-PATCH /api/v1/contact/:id/status
-```
-
-```json
-{
-  "status": "resolved"
-}
-```
-
-Allowed status: `new`, `read`, `resolved`। শুধু `admin`; status কেবল `new` থেকে `read` এবং `read` থেকে `resolved` করা যায়।
-
----
-
-## ১১. Chatbot API
-
-```http
-POST /api/v1/chatbot/message
-```
-
-```json
-{
-  "message": "How can I donate blood?"
-}
-```
-
-এটি public endpoint। মেসেজ সর্বোচ্চ ১০০০ character।
-
----
-
-## ১২. Inventory API
-
-### ১২.১ Blood inventory দেখুন
-
-```http
-GET /api/v1/inventory
-```
-
-Authentication প্রয়োজন। Allowed role: `hospital`, `admin`।
-
-### ১২.২ Inventory তৈরি করুন
-
-```http
-POST /api/v1/inventory
-```
-
-```json
-{
-  "hospitalId": "507f1f77bcf86cd799439011",
-  "bloodGroup": "A+",
-  "units": 10,
-  "expiryDate": "2027-01-15T00:00:00.000Z",
-  "lowStockThreshold": 5
-}
-```
-
-Authentication ও `hospital`/`admin` role প্রয়োজন। `hospitalId` optional।
-
-### ১২.৩ Inventory adjust করুন
-
-```http
-PATCH /api/v1/inventory/:id
-```
-
-```json
-{
-  "unitsChange": -2,
-  "expiryDate": "2027-01-15T00:00:00.000Z",
-  "lowStockThreshold": 5
-}
-```
-
-`unitsChange` শূন্য হতে পারবে না। Authentication ও `hospital`/`admin` role প্রয়োজন।
-
----
-
-## ১৩. Appointment API
-
-### ১৩.১ Appointment list
-
-```http
-GET /api/v1/appointments
-```
-
-Authentication প্রয়োজন।
-
-### ১৩.২ Appointment তৈরি
-
-```http
-POST /api/v1/appointments
-```
-
-```json
-{
-  "hospitalId": "507f1f77bcf86cd799439011",
-  "requestId": "507f1f77bcf86cd799439012",
-  "slotTime": "2027-01-15T10:30:00.000Z"
-}
-```
-
-`requestId` optional। Authentication প্রয়োজন। slot time অবশ্যই ভবিষ্যতের datetime হতে হবে।
-
-### ১৩.৩ Appointment status update
-
-```http
-PATCH /api/v1/appointments/:id/status
-```
-
-```json
-{
-  "status": "completed"
-}
-```
-
-Allowed status: `completed`, `canceled`, `no-show`।
-
----
-
-## Server API
-
-নিচের route দুইটি `/api/v1` prefix-এর বাইরে।
-
-### Health check
-
-```http
-GET /health
-```
-
-Response:
-
-```json
-{
-  "status": "ok"
-}
-```
-
-### Root route
-
-```http
-GET /
-```
-
-Response:
-
-```text
-Hello World! for Blood Donation API
-```
-
-### Better Auth route
-
-```http
-/api/auth/*
-```
-
-Better Auth এই prefix-এ session এবং authentication সংক্রান্ত route পরিচালনা করে।
-
----
-
-# Server সম্পর্কে
-
-## প্রযুক্তি
-
-- Node.js এবং TypeScript
-- Express.js
-- MongoDB + Mongoose/MongoDB driver
-- Better Auth
-- Zod validation
-- Stripe payment
-- Helmet ও CORS security
-- express-rate-limit
-
-## মূল ফাইল
-
-- `src/server.ts` - MongoDB connect করে server শুরু করে
-- `src/app.ts` - Express middleware এবং route mount করে
-- `src/routes/index.ts` - `/api/v1`-এর সব module route সংযুক্ত করে
-- `src/config/env.ts` - environment variable validation
-- `src/middlewares/auth.ts` - Better Auth session যাচাই
-- `src/middlewares/rbac.ts` - role permission যাচাই
-- `src/middlewares/error.ts` - standardized error response
-
-## Environment variable
-
-Configure `.env` using variable names only. Never commit secret values.
-
-```env
-PORT=5000
-NODE_ENV=development
-API_URL=http://localhost:5000
-FRONTEND_URL=http://localhost:3000
-CORS_ORIGIN=http://localhost:3000
-MONGODB_URI=mongodb://127.0.0.1:27017/blood-donation
-BETTER_AUTH_SECRET=[SECRET_VALUE]
-BETTER_AUTH_URL=http://localhost:5000
-STRIPE_SECRET_KEY=[SECRET_VALUE]
-STRIPE_WEBHOOK_SECRET=[SECRET_VALUE]
-SEED_ADMIN_EMAIL=[ADMIN_EMAIL]
-SEED_ADMIN_PASSWORD=[SECRET_VALUE]
-SEED_ADMIN_NAME=Development Admin
-RATE_LIMIT_WINDOW_MS=60000
-RATE_LIMIT_MAX=100
-```
-
-MongoDB Atlas ব্যবহার করলে `MONGODB_USER_NAME` এবং `MONGODB_PASSWORD` দিয়েও URI তৈরি করা যাবে।
-
-## Dependency install
-
-```bash
-npm install
-```
-
-## Development server
-
-```bash
+cp .env.example .env
+# .env-এ local MongoDB এবং প্রয়োজনীয় local credentials নিজে configure করুন
 npm run dev
 ```
 
-Server ডিফল্টভাবে `http://localhost:5000` এ চলবে।
+Development API default port `5000`; frontend development port `3000`। Frontend-এর local setup ও route details sibling `Blood-Donation-WEB/README.md`-এ আছে।
 
-## Admin seed
+### API environment variable names
 
-```bash
-npm run seed:admin
-```
+`.env.example` অনুসারে: `PORT`, `NODE_ENV`, `API_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`।
 
-`SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` এবং প্রয়োজন হলে `SEED_ADMIN_NAME` environment variable ব্যবহার করুন।
+`.env` commit করবেন না। Secret values কেবল local secret store/deployment environment-এ রাখুন; README, chat বা logs-এ paste করবেন না।
 
-## Build
+## Commands
 
 ```bash
-npm run build
-npm start
-```
-
-Build output `dist` directory-তে তৈরি হবে।
-
-## Test এবং typecheck
-
-```bash
+npm run dev
 npm run typecheck
 npm test
+npm run build
+npm start
+npm run seed:admin
+npm run import:hospitals:dry
+npm run import:hospitals:actual
 ```
 
-## Error code
+`npm run import:hospitals:actual` database-এ write করে—চালানোর আগে source, credentials ও target database যাচাই করুন।
 
-| HTTP status | Code | অর্থ |
-|---|---|---|
-| 400 | `VALIDATION_ERROR` | Request body/query validation ব্যর্থ |
-| 401 | `UNAUTHORIZED` | Authentication session নেই বা অবৈধ |
-| 403 | `FORBIDDEN` | Role বা account permission নেই |
-| 404 | `NOT_FOUND` | Resource পাওয়া যায়নি |
-| 409 | `CONFLICT` | Duplicate বা অবৈধ state/stock conflict |
-| 429 | `TOO_MANY_REQUESTS` | Rate limit অতিক্রম |
-| 500 | `INTERNAL_SERVER_ERROR` | Server-এর অভ্যন্তরীণ error |
+## Test coverage
 
-## Security
+Backend tests-এ RBAC, donation validation/state/route authorization, volunteer completion rules, payment/webhook rules, funding access, contact validation/routes এবং chatbot FAQ আছে। সম্পূর্ণ deployed MongoDB/Stripe workflow এবং production smoke test আলাদা করে চালাতে হবে।
 
-- সব `/api/v1` route-এর ওপর Helmet এবং CORS middleware প্রয়োগ করা হয়েছে।
-- Body ও query Zod দিয়ে validate করা হয়।
-- Blocked user authentication middleware দিয়ে reject হবে।
-- সাধারণ `/api/v1` route-এর default rate limit ৬০ সেকেন্ডে সর্বোচ্চ ১০০ request।
-- Authentication attempt-এর আলাদা ও কঠোর rate limit আছে।
+## পরিচিত সীমাবদ্ধতা ও সতর্কতা
 
-## Deployment Guidance
+- বর্তমানে protected API Better Auth session cookie যাচাই করে; assignment-এর আলাদা JWT verification requirement এই codebase-এ configured নয়।
+- Frontend-এ Next.js middleware নেই; client-side `ProtectedRoute` ব্যবহার হয়। API permission check অবশ্যই authoritative।
+- Production deployment, live Stripe webhook/merchant configuration, production URLs এবং all-route reload/browser E2E verification এখনো আলাদা করে করতে হবে।
+- Contact Us UI-তে বাস্তব public support phone number এখনো দেওয়া হয়নি।
+- Gemini API call Next.js server route-এ; Express chatbot endpoint rule-based। Gemini live key/model/quota deployment environment-এ যাচাই করতে হবে।
 
-- Set `NODE_ENV=production`, MongoDB, Better Auth, CORS, Stripe, and seed variables through the deployment platform.
-- Set `CORS_ORIGIN` exactly to the deployed frontend origin.
-- Set `BETTER_AUTH_URL` and `API_URL` to the deployed API origin.
-- Configure the Stripe webhook endpoint with the deployed `/api/v1/webhooks/stripe` URL.
-- Use HTTPS and a secret-backed Stripe webhook configuration.
-- Keep MongoDB credentials, session secrets, Stripe keys, and admin seed credentials out of Git.
-- Run `npm run build` and start `dist/server.js` with `npm start`.
+## Deployment/submission placeholders
 
-## API Documentation Reference
+- API live URL: `[BACKEND_API_LIVE_URL]`
+- Frontend live URL: `[FRONTEND_LIVE_URL]`
+- Frontend repository: `[WEB_REPOSITORY_URL]`
+- Backend repository: `[API_REPOSITORY_URL]`
 
-- API endpoint details and request/response examples are documented in this README.
-- Live API URL: `[BACKEND_API_LIVE_URL]`
-- Production deployment status: **Pending / Needs Verification**
+কোনো URL বা demo credential তৈরি করে documentation-এ বসাবেন না; verified value পাওয়ার পর update করুন। Admin password public README-তে দেবেন না।
