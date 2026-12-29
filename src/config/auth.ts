@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { client, db } from "./db.ts";
-import { env } from "./env.ts";
+import { env, frontendOrigin } from "./env.ts";
 import AppError from "../utils/app-error.ts";
 
 if (!env.BETTER_AUTH_SECRET) {
@@ -12,7 +12,7 @@ export const auth = betterAuth({
   database: mongodbAdapter(db, { client, usePlural: true }),
   baseURL: env.BETTER_AUTH_URL ?? env.API_URL,
   secret: env.BETTER_AUTH_SECRET,
-  trustedOrigins: [env.CORS_ORIGIN],
+  trustedOrigins: [frontendOrigin],
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,

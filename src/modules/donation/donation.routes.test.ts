@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import express from "express";
@@ -47,6 +48,8 @@ let authenticatedUser = {
   role: "volunteer",
   status: "active",
 };
+const bearerFixture = randomBytes(32).toString("base64url");
+const accessTokenSecretFixture = randomBytes(32);
 let completionUserExists = false;
 let completionProfile: {
   bloodGroup?: string;
@@ -270,6 +273,8 @@ const authModelUrl = new URL("../auth/auth.model.ts", import.meta.url).href;
 const authConfigUrl = new URL("../../config/auth.ts", import.meta.url).href;
 const dbConfigUrl = new URL("../../config/db.ts", import.meta.url).href;
 const donationModelUrl = new URL("./donation.model.ts", import.meta.url).href;
+const accessTokenConfigUrl = new URL("../../config/access-token.ts", import.meta.url).href;
+const accessTokenUtilUrl = new URL("../../utils/access-token.ts", import.meta.url).href;
 
 mock.module(authConfigUrl, {
   exports: {
@@ -294,6 +299,15 @@ mock.module(authModelUrl, {
         status: authenticatedUser.status,
       }),
     },
+  },
+});
+mock.module(accessTokenConfigUrl, {
+  exports: { accessTokenSecret: accessTokenSecretFixture },
+});
+mock.module(accessTokenUtilUrl, {
+  exports: {
+    verifyAccessToken: async (token: string) =>
+      token === bearerFixture ? authenticatedUser.id : null,
   },
 });
 mock.module(dbConfigUrl, {
@@ -347,6 +361,7 @@ test("volunteer donation-request API permissions are enforced over HTTP", async 
       ...init,
       headers: {
         cookie: "blood-donation.session_token=test-session",
+        authorization: `Bearer ${bearerFixture}`,
         ...(init.body ? { "content-type": "application/json" } : {}),
         ...init.headers,
       },

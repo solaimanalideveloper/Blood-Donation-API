@@ -11,6 +11,7 @@ const environmentSchema = z.object({
     MONGODB_PASSWORD: z.string().optional(),
     BETTER_AUTH_SECRET: z.string().min(32).optional(),
     BETTER_AUTH_URL: z.string().url().optional(),
+    JWT_SECRET: z.string().min(32).optional(),
     STRIPE_SECRET_KEY: z.string().optional(),
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     SEED_ADMIN_EMAIL: z.string().email().optional(),

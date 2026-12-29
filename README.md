@@ -45,10 +45,12 @@ src/
 - Base URL (local): `http://localhost:5000`
 - REST prefix: `/api/v1`
 - Better Auth handler: `/api/auth/*`
+- `POST /api/v1/auth/sign-up` and `/api/v1/auth/sign-in` return `data.accessToken` (HS256, expires in 15 minutes). Send it as `Authorization: Bearer <accessToken>` to authenticate REST API requests; Better Auth session cookies remain supported.
+- `POST /api/v1/auth/refresh` issues a new access token from the active Better Auth session cookie. It requires the configured frontend `Origin`; refresh and sign-out can use the session cookie even if an Authorization token is expired.
 - Health check: `GET /health`
 - JSON success response সাধারণত `{ "data": ..., "meta": ... }`; list response-এ pagination metadata থাকে।
 - Error response `{ "error": { "code": "...", "message": "...", "details": ... } }` আকারে হয়।
-- Query/body/route params Zod schema দিয়ে validate হয়; protected route-এ session cookie পাঠাতে হবে।
+- Query/body/route params Zod schema দিয়ে validate হয়; required-auth route-এ `Authorization: Bearer <accessToken>` আবশ্যক। Optional-auth route-এ Better Auth session cookie অথবা Bearer token ব্যবহার করা যায়।
 - Password, API key, card data বা secret কোনো log/documentation-এ রাখা যাবে না।
 
 ## Endpoint index
@@ -136,7 +138,7 @@ Development API default port `5000`; frontend development port `3000`। Fronten
 
 ### API environment variable names
 
-`.env.example` অনুসারে: `PORT`, `NODE_ENV`, `API_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`।
+`.env.example` অনুসারে: `PORT`, `NODE_ENV`, `API_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `MONGODB_URI`, `BETTER_AUTH_SECRET`, `JWT_SECRET` (optional; absent হলে `BETTER_AUTH_SECRET` ব্যবহার হয়), `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`।
 
 `.env` commit করবেন না। Secret values কেবল local secret store/deployment environment-এ রাখুন; README, chat বা logs-এ paste করবেন না।
 
@@ -161,7 +163,7 @@ Backend tests-এ RBAC, donation validation/state/route authorization, volunteer
 
 ## পরিচিত সীমাবদ্ধতা ও সতর্কতা
 
-- বর্তমানে protected API Better Auth session cookie যাচাই করে; assignment-এর আলাদা JWT verification requirement এই codebase-এ configured নয়।
+- Sign-up/sign-in response-এ ১৫ মিনিট মেয়াদের HS256 JWT access token ফেরত আসে। `JWT_SECRET` সেট না থাকলে signing key হিসেবে `BETTER_AUTH_SECRET` ব্যবহৃত হয়; production-এ আলাদা random secret সেট করা উচিত। Required-auth route-এ Bearer token যাচাই হয় এবং প্রতিটি request-এ current user, role ও blocked status database থেকে পুনরায় পরীক্ষা করা হয়। Optional-auth route cookie compatibility বজায় রাখে; refresh ও sign-out-ও Better Auth session cookie ব্যবহার করে।
 - Frontend-এ Next.js middleware নেই; client-side `ProtectedRoute` ব্যবহার হয়। API permission check অবশ্যই authoritative।
 - Production deployment, live Stripe webhook/merchant configuration, production URLs এবং all-route reload/browser E2E verification এখনো আলাদা করে করতে হবে।
 - Contact Us UI-তে বাস্তব public support phone number এখনো দেওয়া হয়নি।

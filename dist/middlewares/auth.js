@@ -1,16 +1,15 @@
 import { ObjectId } from "mongodb";
 import { fromNodeHeaders } from "better-auth/node";
 import { auth } from "../config/auth.js";
+import { accessTokenSecret } from "../config/access-token.js";
 import { usersCollection } from "../modules/auth/auth.model.js";
 import AppError from "../utils/app-error.js";
-export const getAuthenticatedUser = async (headers) => {
-    const session = await auth.api.getSession({ headers });
-    if (!session)
-        return null;
-    if (!ObjectId.isValid(session.user.id)) {
-        throw new AppError(401, "UNAUTHORIZED", "Invalid session user");
+import { verifyAccessToken } from "../utils/access-token.js";
+async function getUserById(id) {
+    if (!ObjectId.isValid(id)) {
+        throw new AppError(401, "UNAUTHORIZED", "Invalid authenticated user");
     }
-    const user = await usersCollection.findOne({ _id: new ObjectId(session.user.id) }, { projection: { email: 1, name: 1, avatarUrl: 1, role: 1, status: 1 } });
+    const user = await usersCollection.findOne({ _id: new ObjectId(id) }, { projection: { email: 1, name: 1, avatarUrl: 1, role: 1, status: 1 } });
     if (!user)
         throw new AppError(401, "UNAUTHORIZED", "Session user no longer exists");
     if (!["donor", "recipient", "hospital", "volunteer", "admin"].includes(user.role ?? "") ||
@@ -28,6 +27,23 @@ export const getAuthenticatedUser = async (headers) => {
         role: user.role,
         status: user.status,
     };
+}
+export const getAuthenticatedUser = async (headers) => {
+    const authorization = headers.get("authorization");
+    if (authorization !== null) {
+        const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+        if (!match) {
+            throw new AppError(401, "UNAUTHORIZED", "A valid Bearer token is required");
+        }
+        const userId = await verifyAccessToken(match[1], accessTokenSecret);
+        if (!userId)
+            throw new AppError(401, "UNAUTHORIZED", "Invalid or expired access token");
+        return getUserById(userId);
+    }
+    const session = await auth.api.getSession({ headers });
+    if (!session)
+        return null;
+    return getUserById(session.user.id);
 };
 const authenticate = async (req, _res, next) => {
     const user = await getAuthenticatedUser(fromNodeHeaders(req.headers));

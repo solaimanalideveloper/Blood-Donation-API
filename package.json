@@ -12,7 +12,7 @@
     "import:hospitals": "tsx src/scripts/import-hospitals.ts --dry-run",
     "import:hospitals:dry": "tsx src/scripts/import-hospitals.ts --dry-run",
     "import:hospitals:actual": "tsx src/scripts/import-hospitals.ts --actual",
-    "test": "node --experimental-test-module-mocks --import tsx --test src/middlewares/rbac.test.ts src/modules/chatbot/chatbot.service.test.ts src/modules/contact/contact.validation.test.ts src/modules/contact/contact.routes.test.ts src/modules/donation/donation.rules.test.ts src/modules/donation/donation.public.test.ts src/modules/donation/donation.routes.test.ts src/modules/user/user.validation.test.ts src/modules/payment/payment.rules.test.ts src/modules/payment/payment.webhook.test.ts src/modules/funding/funding.service.test.ts"
+    "test": "node --experimental-test-module-mocks --import tsx --test src/utils/access-token.test.ts src/middlewares/rbac.test.ts src/modules/chatbot/chatbot.service.test.ts src/modules/contact/contact.validation.test.ts src/modules/contact/contact.routes.test.ts src/modules/auth/auth.routes.test.ts src/modules/donation/donation.rules.test.ts src/modules/donation/donation.public.test.ts src/modules/donation/donation.routes.test.ts src/modules/user/user.validation.test.ts src/modules/payment/payment.rules.test.ts src/modules/payment/payment.webhook.test.ts src/modules/funding/funding.service.test.ts"
   },
   "keywords": [],
   "author": "",
@@ -25,6 +25,7 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
+    "jose": "^6.3.1",
     "mongodb": "^7.10.1",
     "mongoose": "^9.13.6",
     "stripe": "^23.4.0",

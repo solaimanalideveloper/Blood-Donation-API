@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import express from "express";
@@ -8,6 +9,8 @@ import type { ContactListFilters, IContactMessage } from "./contact.interface.ts
 import errorHandler from "../../middlewares/error.ts";
 
 const userId = new ObjectId("000000000000000000000001");
+const bearerFixture = randomBytes(32).toString("base64url");
+const accessTokenSecretFixture = randomBytes(32);
 const messageId = new ObjectId("000000000000000000000002");
 let authenticatedRole: "admin" | "donor" = "admin";
 let messages: IContactMessage[] = [];
@@ -31,6 +34,8 @@ function createMessage(): IContactMessage {
 const authConfigUrl = new URL("../../config/auth.ts", import.meta.url).href;
 const authModelUrl = new URL("../auth/auth.model.ts", import.meta.url).href;
 const contactModelUrl = new URL("./contact.model.ts", import.meta.url).href;
+const accessTokenConfigUrl = new URL("../../config/access-token.ts", import.meta.url).href;
+const accessTokenUtilUrl = new URL("../../utils/access-token.ts", import.meta.url).href;
 
 mock.module(authConfigUrl, {
   exports: {
@@ -53,6 +58,15 @@ mock.module(authModelUrl, {
         status: "active",
       }),
     },
+  },
+});
+mock.module(accessTokenConfigUrl, {
+  exports: { accessTokenSecret: accessTokenSecretFixture },
+});
+mock.module(accessTokenUtilUrl, {
+  exports: {
+    verifyAccessToken: async (token: string) =>
+      token === bearerFixture ? userId.toString() : null,
   },
 });
 mock.module(contactModelUrl, {
@@ -110,7 +124,12 @@ test("contact API accepts submissions, lists full admin messages, updates status
     fetch(`${baseUrl}${path}`, {
       ...init,
       headers: {
-        ...(authenticated ? { cookie: "blood-donation.session_token=test-session" } : {}),
+        ...(authenticated
+          ? {
+              cookie: "blood-donation.session_token=test-session",
+              authorization: `Bearer ${bearerFixture}`,
+            }
+          : {}),
         ...(init.body ? { "content-type": "application/json" } : {}),
         ...init.headers,
       },

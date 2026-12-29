@@ -32,6 +32,7 @@
 ## Project update log
 
 - 2026-12-30 — যেকোনো পরবর্তী project change-এর সংক্ষিপ্ত dated record রাখার নিয়ম যোগ করা হয়েছে; README-তে বিস্তারিত বর্তমান project documentation রাখার নির্দেশ স্পষ্ট করা হয়েছে।
+- 2026-12-30 — Sign-up/sign-in থেকে ১৫ মিনিটের HS256 access token issue এবং protected API-তে Bearer verification যোগ; cookie session compatibility রাখা হয়েছে। `npm test` (44 pass), `npm run typecheck`, `npm run build` pass।
 
 ## Useful source locations
 
@@ -64,4 +65,4 @@ npm run build
 
 ## Authentication note
 
-বর্তমান private API Better Auth session cookie দিয়ে authenticate করে। আলাদা JWT issue/verify implementation আছে বলে documentation বা code-এ দাবি করবেন না, যতক্ষণ না সেটি সত্যিই implement ও test করা হয়েছে। Frontend route guard কখনো API authorization-এর বিকল্প নয়।
+Private API Better Auth session cookie অথবা sign-up/sign-in-এ ফেরত দেওয়া স্বল্পমেয়াদি HS256 Bearer JWT দিয়ে authenticate করে। JWT-তে কেবল subject identity বিশ্বাস করা হয়; role ও account status প্রতিটি request-এ database থেকে যাচাই হয়। Frontend route guard কখনো API authorization-এর বিকল্প নয়।

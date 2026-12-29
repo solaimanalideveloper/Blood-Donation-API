@@ -1,5 +1,5 @@
 import { Router } from "express";
-import authenticate from "../../middlewares/auth.ts";
+import authenticate, { authenticateSession } from "../../middlewares/auth.ts";
 import validate from "../../middlewares/validate.ts";
 import createRateLimiter from "../../utils/rate-limit.ts";
 import authController from "./auth.controller.ts";
@@ -26,7 +26,8 @@ authRouter.post(
   validate({ body: signInSchema }),
   authController.signIn,
 );
-authRouter.post("/sign-out", moderateAuthLimit, authenticate, authController.signOut);
+authRouter.post("/refresh", moderateAuthLimit, authController.refresh);
+authRouter.post("/sign-out", moderateAuthLimit, authenticateSession, authController.signOut);
 authRouter.post(
   "/password-reset",
   strictAuthLimit,
