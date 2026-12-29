@@ -80,7 +80,12 @@ function resetCompletionData() {
 function matches(request: TestRequest, filter: Record<string, unknown>) {
   return Object.entries(filter).every(([key, value]) => {
     if (key === "_id" && value instanceof ObjectId) return request._id.equals(value);
-    if (key === "status") return request.status === value;
+    if (key === "status") {
+      if (value && typeof value === "object" && "$in" in value) {
+        return (value.$in as TestRequest["status"][]).includes(request.status);
+      }
+      return request.status === value;
+    }
     return true;
   });
 }
@@ -341,6 +346,27 @@ test("volunteer donation-request API permissions are enforced over HTTP", async 
     assert.equal(body.data[1].canBeMarkedDone, false);
     assert.equal("donorId" in body.data[0], false);
     assert.equal("hospitalId" in body.data[0], false);
+  });
+
+  await t.test("GET fundable requests returns only active public request fields", async () => {
+    requests = [
+      createRequest(firstRequestId, "pending"),
+      createRequest(secondRequestId, "inprogress"),
+      createRequest(new ObjectId("000000000000000000000013"), "done"),
+    ];
+
+    const response = await send("/fundable");
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(body.data.map((request: { status: string }) => request.status), [
+      "pending",
+      "inprogress",
+    ]);
+    assert.deepEqual(body.meta, { page: 1, limit: 10, total: 2, totalPages: 1 });
+    assert.equal("recipientName" in body.data[0], false);
+    assert.equal("donorId" in body.data[0], false);
+    assert.equal("contactNumber" in body.data[0], false);
   });
 
   await t.test("GET list marks completion ineligible when inventory is insufficient", async () => {

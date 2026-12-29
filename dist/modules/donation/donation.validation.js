@@ -70,6 +70,14 @@ export const requestListQuerySchema = z.object({
     district: z.string().trim().min(1).optional(),
     upazila: z.string().trim().min(1).optional(),
 }).refine((value) => !value.startDate || !value.endDate || value.startDate <= value.endDate, { path: ["endDate"], message: "endDate must be on or after startDate" });
+export const fundableRequestListQuerySchema = z.object({
+    page: z.coerce.number().int().positive().default(1),
+    limit: z.coerce.number().int().positive().max(50).default(10),
+    sortOrder: z.enum(["asc", "desc"]).default("desc"),
+    bloodGroup: bloodGroupSchema.optional(),
+    district: z.string().trim().min(1).optional(),
+    upazila: z.string().trim().min(1).optional(),
+});
 export const donationListQuerySchema = z.object({
     ...pagination,
     donorId: z.string().refine(ObjectId.isValid).optional(),

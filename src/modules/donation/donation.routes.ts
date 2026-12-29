@@ -7,6 +7,7 @@ import donationController from "./donation.controller.ts";
 import {
   createRequestSchema,
   donationListQuerySchema,
+  fundableRequestListQuerySchema,
   idParamsSchema,
   requestListQuerySchema,
   updateRequestSchema,
@@ -35,6 +36,11 @@ donationRequestsRouter.get(
   optionalAuth,
   validate({ query: requestListQuerySchema }),
   donationController.listRequests,
+);
+donationRequestsRouter.get(
+  "/fundable",
+  validate({ query: fundableRequestListQuerySchema }),
+  donationController.listFundableRequests,
 );
 donationRequestsRouter.get(
   "/:id",

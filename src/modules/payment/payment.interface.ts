@@ -25,6 +25,4 @@ export interface IPayment {
 
 export interface CheckoutInput {
   fundingId: string;
-  amount: number;
-  currency: string;
 }

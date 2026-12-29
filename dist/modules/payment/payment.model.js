@@ -11,6 +11,19 @@ export function findPaymentBySessionId(stripeSessionId) {
 export function createPayment(payment) {
     return paymentsCollection.insertOne(payment);
 }
+export function replaceCheckoutSession(fundingId, previousSessionId, nextSession) {
+    return paymentsCollection.updateOne({
+        fundingId,
+        stripeSessionId: previousSessionId,
+        status: "pending",
+    }, {
+        $set: {
+            stripeSessionId: nextSession.id,
+            stripePaymentIntentId: nextSession.paymentIntentId,
+            updatedAt: new Date(),
+        },
+    });
+}
 export async function paymentResponseBySessionId(stripeSessionId) {
     const payment = await findPaymentBySessionId(stripeSessionId);
     if (!payment)

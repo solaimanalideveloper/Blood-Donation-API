@@ -294,7 +294,15 @@ GET /api/v1/donation-requests?page=1&limit=10&status=pending&bloodGroup=A%2B&dis
 
 Authentication প্রয়োজন।
 
-### ৪.৩ নির্দিষ্ট donation request
+### ৪.৩ Funding-এর জন্য active request list
+
+```http
+GET /api/v1/donation-requests/fundable?page=1&limit=50&sortOrder=desc
+```
+
+Authentication প্রয়োজন নেই। শুধু `pending` ও `inprogress` request এবং সীমিত public fields ফেরত দেয়। `bloodGroup`, `district`, ও `upazila` দিয়েও filter করা যায়।
+
+### ৪.৪ নির্দিষ্ট donation request
 
 ```http
 GET /api/v1/donation-requests/:id
@@ -302,7 +310,7 @@ GET /api/v1/donation-requests/:id
 
 Authentication প্রয়োজন।
 
-### ৪.৪ Request status update
+### ৪.৫ Request status update
 
 ```http
 PATCH /api/v1/donation-requests/:id/status
@@ -448,7 +456,7 @@ PATCH /api/v1/funding/:id/status
 }
 ```
 
-Allowed status: `pledged`, `paid`, `refunded`, `failed`।
+Allowed status: `pledged`, `paid`, `partially_refunded`, `refunded`, `failed`।
 
 ---
 
@@ -462,13 +470,11 @@ POST /api/v1/payments/checkout
 
 ```json
 {
-  "fundingId": "507f1f77bcf86cd799439011",
-  "amount": 1000,
-  "currency": "BDT"
+  "fundingId": "507f1f77bcf86cd799439011"
 }
 ```
 
-Authentication প্রয়োজন। Allowed role: `donor`, `recipient`, `hospital`, `admin`।
+Authentication প্রয়োজন। Allowed role: `donor`, `recipient`, `hospital`, `admin`। মূল্য ও currency সার্ভার funding record থেকে নেয়; client-supplied amount গ্রহণ করা হয় না। সফল response-এ Checkout URL ও session ID থাকে।
 
 ### ৯.২ Payment/session দেখুন
 

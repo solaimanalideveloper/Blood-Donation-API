@@ -1,5 +1,5 @@
 import * as donationService from "./donation.service.js";
-import { donationListQuerySchema, idParamsSchema, requestListQuerySchema, } from "./donation.validation.js";
+import { donationListQuerySchema, fundableRequestListQuerySchema, idParamsSchema, requestListQuerySchema, } from "./donation.validation.js";
 import AppError from "../../utils/app-error.js";
 const createRequest = async (req, res) => {
     const data = await donationService.createRequest(req.body, {
@@ -31,6 +31,11 @@ const listRequests = async (req, res) => {
         id: req.user.id,
         role: req.user.role,
     });
+    res.status(200).json(result);
+};
+const listFundableRequests = async (req, res) => {
+    const filters = fundableRequestListQuerySchema.parse(req.query);
+    const result = await donationService.getFundableRequests(filters);
     res.status(200).json(result);
 };
 const getRequest = async (req, res) => {
@@ -74,6 +79,7 @@ export default {
     createRequest,
     updateRequest,
     listRequests,
+    listFundableRequests,
     getRequest,
     updateRequestStatus,
     deleteRequest,

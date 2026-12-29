@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import * as donationService from "./donation.service.ts";
 import {
   donationListQuerySchema,
+  fundableRequestListQuerySchema,
   idParamsSchema,
   requestListQuerySchema,
 } from "./donation.validation.ts";
@@ -41,6 +42,12 @@ const listRequests = async (req: Request, res: Response) => {
     id: req.user!.id,
     role: req.user!.role,
   });
+  res.status(200).json(result);
+};
+
+const listFundableRequests = async (req: Request, res: Response) => {
+  const filters = fundableRequestListQuerySchema.parse(req.query);
+  const result = await donationService.getFundableRequests(filters);
   res.status(200).json(result);
 };
 
@@ -94,6 +101,7 @@ export default {
   createRequest,
   updateRequest,
   listRequests,
+  listFundableRequests,
   getRequest,
   updateRequestStatus,
   deleteRequest,

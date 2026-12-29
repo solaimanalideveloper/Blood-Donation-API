@@ -9,6 +9,17 @@ export function toPublicDonationRequest(request) {
         createdAt: request.createdAt,
     };
 }
+export function toFundableDonationRequest(request) {
+    return {
+        id: request._id.toString(),
+        bloodGroup: request.bloodGroup,
+        district: request.district,
+        upazila: request.upazila,
+        units: request.units,
+        status: request.status,
+        createdAt: request.createdAt,
+    };
+}
 export function toVolunteerDonationRequest(request, canBeMarkedDone) {
     return {
         id: request._id.toString(),

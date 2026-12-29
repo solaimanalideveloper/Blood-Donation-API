@@ -15,6 +15,7 @@ import type {
 } from "./donation.interface.ts";
 import { canTransition } from "./donation.rules.ts";
 import {
+  toFundableDonationRequest,
   toPublicDonationRequest,
   toVolunteerDonationRequest,
 } from "./donation.public.ts";
@@ -425,6 +426,50 @@ export async function getPublicPendingRequests(filters: DonationListFilters) {
 
   return {
     data: requests.map(toPublicDonationRequest),
+    meta: {
+      page: filters.page,
+      limit: filters.limit,
+      total,
+      totalPages: Math.ceil(total / filters.limit),
+    },
+  };
+}
+
+export async function getFundableRequests(filters: {
+  page: number;
+  limit: number;
+  sortOrder: "asc" | "desc";
+  bloodGroup?: IDonationRequest["bloodGroup"];
+  district?: string;
+  upazila?: string;
+}) {
+  const query: Filter<IDonationRequest> = {
+    status: { $in: ["pending", "inprogress"] },
+    ...(filters.bloodGroup ? { bloodGroup: filters.bloodGroup } : {}),
+    ...(filters.district ? { district: filters.district } : {}),
+    ...(filters.upazila ? { upazila: filters.upazila } : {}),
+  };
+  const [requests, total] = await Promise.all([
+    donationRequestsCollection
+      .find(query, {
+        projection: {
+          bloodGroup: 1,
+          district: 1,
+          upazila: 1,
+          units: 1,
+          status: 1,
+          createdAt: 1,
+        },
+      })
+      .sort({ createdAt: filters.sortOrder === "asc" ? 1 : -1 })
+      .skip((filters.page - 1) * filters.limit)
+      .limit(filters.limit)
+      .toArray(),
+    donationRequestsCollection.countDocuments(query),
+  ]);
+
+  return {
+    data: requests.map(toFundableDonationRequest),
     meta: {
       page: filters.page,
       limit: filters.limit,

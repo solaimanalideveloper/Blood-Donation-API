@@ -10,6 +10,10 @@ export interface PublicDonationRequestSource {
   createdAt: Date;
 }
 
+export interface FundableDonationRequestSource extends PublicDonationRequestSource {
+  status: DonationRequestStatus;
+}
+
 export interface VolunteerDonationRequestSource {
   _id: ObjectId;
   recipientName?: string;
@@ -31,6 +35,18 @@ export function toPublicDonationRequest(request: PublicDonationRequestSource) {
     upazila: request.upazila,
     units: request.units,
     status: "pending" as const,
+    createdAt: request.createdAt,
+  };
+}
+
+export function toFundableDonationRequest(request: FundableDonationRequestSource) {
+  return {
+    id: request._id.toString(),
+    bloodGroup: request.bloodGroup,
+    district: request.district,
+    upazila: request.upazila,
+    units: request.units,
+    status: request.status,
     createdAt: request.createdAt,
   };
 }

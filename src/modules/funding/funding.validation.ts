@@ -1,7 +1,7 @@
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 
-const fundingStatuses = ["pledged", "paid", "refunded", "failed"] as const;
+const fundingStatuses = ["pledged", "paid", "refunded", "partially_refunded", "failed"] as const;
 
 export const createFundingSchema = z.object({
   requestId: z.string().refine(ObjectId.isValid),

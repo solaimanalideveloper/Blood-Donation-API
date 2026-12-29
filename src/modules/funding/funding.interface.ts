@@ -2,7 +2,12 @@ import type { ObjectId } from "mongodb";
 import type { DonationRequestStatus } from "../donation/donation.interface.ts";
 import type { UserRole } from "../auth/auth.interface.ts";
 
-export type FundingStatus = "pledged" | "paid" | "refunded" | "failed";
+export type FundingStatus =
+  | "pledged"
+  | "paid"
+  | "refunded"
+  | "partially_refunded"
+  | "failed";
 
 export interface IFunding {
   _id?: ObjectId;
