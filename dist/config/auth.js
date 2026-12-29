@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { client, db } from "./db.js";
-import { env } from "./env.js";
+import { env, frontendOrigin } from "./env.js";
 import AppError from "../utils/app-error.js";
 if (!env.BETTER_AUTH_SECRET) {
     throw new Error("Set BETTER_AUTH_SECRET to a random value of at least 32 characters");
@@ -10,7 +10,7 @@ export const auth = betterAuth({
     database: mongodbAdapter(db, { client, usePlural: true }),
     baseURL: env.BETTER_AUTH_URL ?? env.API_URL,
     secret: env.BETTER_AUTH_SECRET,
-    trustedOrigins: [env.CORS_ORIGIN],
+    trustedOrigins: [frontendOrigin],
     emailAndPassword: {
         enabled: true,
         minPasswordLength: 8,

@@ -14,6 +14,7 @@ const environmentSchema = z.object({
     JWT_SECRET: z.string().min(32).optional(),
     STRIPE_SECRET_KEY: z.string().optional(),
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
+    IMAGEBB_API_KEY: z.string().optional(),
     SEED_ADMIN_EMAIL: z.string().email().optional(),
     SEED_ADMIN_PASSWORD: z.string().min(8).optional(),
     SEED_ADMIN_NAME: z.string().min(1).default("Development Admin"),
@@ -21,6 +22,7 @@ const environmentSchema = z.object({
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
 });
 export const env = environmentSchema.parse(process.env);
+export const frontendOrigin = new URL(env.CORS_ORIGIN).origin;
 export function getMongoUri() {
     if (env.MONGODB_URI)
         return env.MONGODB_URI;

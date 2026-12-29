@@ -16,6 +16,12 @@ const errorHandler = (error, _req, res, _next) => {
         });
         return;
     }
+    if (error?.type === "entity.too.large") {
+        res.status(413).json({
+            error: { code: "VALIDATION_ERROR", message: "The uploaded file must be 5 MB or smaller" },
+        });
+        return;
+    }
     console.error(error);
     res.status(500).json({
         error: {

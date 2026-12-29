@@ -1,10 +1,9 @@
-import { connectToMongoDB, disconnectFromMongoDB } from "./config/db.ts";
-import { ensureDatabaseIndexes } from "./config/indexes.ts";
+import { disconnectFromMongoDB } from "./config/db.ts";
+import { initializeDatabase } from "./config/database.ts";
 import { env } from "./config/env.ts";
 
 async function startServer() {
-  await connectToMongoDB();
-  await ensureDatabaseIndexes();
+  await initializeDatabase();
   const { default: app } = await import("./app.ts");
   app.listen(env.PORT, () => {
     console.log(`Blood Donation API listening on port ${env.PORT}`);

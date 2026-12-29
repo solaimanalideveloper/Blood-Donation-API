@@ -1,5 +1,5 @@
 import { Router } from "express";
-import authenticate from "../../middlewares/auth.js";
+import authenticate, { authenticateSession } from "../../middlewares/auth.js";
 import validate from "../../middlewares/validate.js";
 import createRateLimiter from "../../utils/rate-limit.js";
 import authController from "./auth.controller.js";
@@ -9,6 +9,7 @@ const strictAuthLimit = createRateLimiter(15 * 60_000, 5, "Too many authenticati
 const moderateAuthLimit = createRateLimiter(60_000, 30, "Too many authentication requests");
 authRouter.post("/sign-up", strictAuthLimit, validate({ body: signUpSchema }), authController.signUp);
 authRouter.post("/sign-in", strictAuthLimit, validate({ body: signInSchema }), authController.signIn);
-authRouter.post("/sign-out", moderateAuthLimit, authenticate, authController.signOut);
+authRouter.post("/refresh", moderateAuthLimit, authController.refresh);
+authRouter.post("/sign-out", moderateAuthLimit, authenticateSession, authController.signOut);
 authRouter.post("/password-reset", strictAuthLimit, validate({ body: passwordResetSchema }), authController.passwordReset);
 authRouter.get("/me", moderateAuthLimit, authenticate, authController.getMe);

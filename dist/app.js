@@ -4,13 +4,15 @@ import helmet from "helmet";
 import { toNodeHandler } from "better-auth/node";
 import router from "./routes/index.js";
 import { auth } from "./config/auth.js";
-import { env } from "./config/env.js";
+import { env, frontendOrigin } from "./config/env.js";
+import databaseReady from "./middlewares/database-ready.js";
 import errorHandler from "./middlewares/error.js";
 import createRateLimiter from "./utils/rate-limit.js";
 const app = express();
+app.use(databaseReady);
 app.use(helmet());
 app.use(cors({
-    origin: env.CORS_ORIGIN,
+    origin: frontendOrigin,
     credentials: true,
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "Cookie"],

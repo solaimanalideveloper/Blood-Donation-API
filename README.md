@@ -158,6 +158,14 @@ npm run import:hospitals:actual
 
 `npm run import:hospitals:actual` database-এ write করে—চালানোর আগে source, credentials ও target database যাচাই করুন।
 
+## Vercel serverless deployment
+
+Vercel যদি `src/app.ts`-কে Express entrypoint হিসেবে ব্যবহার করে, app-এর প্রথম request-এ MongoDB connect এবং collection index creation স্বয়ংক্রিয়ভাবে হয়। একই instance-এর concurrent/পরবর্তী request একই initialization reuse করে। Initialization ব্যর্থ হলে request error পায় এবং পরের request retry করতে পারে। প্রচলিত Node server-এর `src/server.ts` একই initialization ব্যবহার করে।
+
+Vercel project root হিসেবে `Blood-Donation-API/` দিন, প্রয়োজনীয় backend environment variables সেট করুন, এবং production MongoDB থেকে Vercel connection অনুমোদিত রাখুন। Deploy-এর পরে `GET /health` দিয়ে cold-start database initialization-সহ যাচাই করুন।
+
+Production auth-এর জন্য সম্ভব হলে frontend ও API একই custom domain-এ রাখুন, যেমন `app.example.com` এবং `api.example.com`। দুটো origin আলাদা থাকলেও browser-এর কাছে same-site হবে; `CORS_ORIGIN`-এ exact frontend origin দিন। Session cookie API host-এ host-only থাকবে, তাই frontend থেকে API request-এ `credentials: "include"` প্রয়োজন। আলাদা `*.vercel.app` URL ব্যবহার করলে third-party-cookie restrictions-এর কারণে production-এ login, protected page hard reload, এবং logout পরীক্ষা না করে release করবেন না।
+
 ## Test coverage
 
 Backend tests-এ RBAC, donation validation/state/route authorization, volunteer completion rules, payment/webhook rules, funding access, contact validation/routes এবং chatbot FAQ আছে। সম্পূর্ণ deployed MongoDB/Stripe workflow এবং production smoke test আলাদা করে চালাতে হবে।

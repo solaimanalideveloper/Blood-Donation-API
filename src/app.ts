@@ -5,11 +5,13 @@ import { toNodeHandler } from "better-auth/node";
 import router from "./routes/index.ts";
 import { auth } from "./config/auth.ts";
 import { env, frontendOrigin } from "./config/env.ts";
+import databaseReady from "./middlewares/database-ready.ts";
 import errorHandler from "./middlewares/error.ts";
 import createRateLimiter from "./utils/rate-limit.ts";
 
 const app: Express = express();
 
+app.use(databaseReady);
 app.use(helmet());
 app.use(
   cors({
