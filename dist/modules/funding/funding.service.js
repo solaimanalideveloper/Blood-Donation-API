@@ -99,6 +99,7 @@ async function getAdminFundingDetails(items) {
     const hospitalProfileByUserId = new Map(hospitalProfiles.map((profile) => [profile.userId.toString(), profile]));
     const paymentByFundingId = new Map(payments.map((payment) => [payment.fundingId.toString(), payment]));
     return new Map(items.map((item) => {
+        const payer = userById.get(item.payerId.toString());
         const request = requestById.get(item.requestId.toString());
         const payment = item._id ? paymentByFundingId.get(item._id.toString()) : undefined;
         const recipient = request?.recipientId
@@ -113,10 +114,7 @@ async function getAdminFundingDetails(items) {
         return [
             item._id.toString(),
             {
-                payer: (() => {
-                    const payer = userById.get(item.payerId.toString());
-                    return payer ? { name: payer.name ?? null, email: payer.email ?? null } : null;
-                })(),
+                payer: payer ? { name: payer.name ?? null, email: payer.email ?? null } : null,
                 request: request
                     ? {
                         bloodGroup: request.bloodGroup,
