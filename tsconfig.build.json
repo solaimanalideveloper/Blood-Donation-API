@@ -5,6 +5,7 @@
     "outDir": "./dist",
     "rootDir": "./src"
   },
+  "files": ["src/types/express.d.ts"],
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist", "**/*.test.ts"]
 }
