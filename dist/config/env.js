@@ -7,6 +7,7 @@ const environmentSchema = z.object({
     FRONTEND_URL: z.string().url().default("http://localhost:3000"),
     CORS_ORIGIN: z.string().url().default("http://localhost:3000"),
     MONGODB_URI: z.string().optional(),
+    MONGODB_DATABASE_NAME: z.string().min(1).default("Blood-Donation-API"),
     MONGODB_USER_NAME: z.string().optional(),
     MONGODB_PASSWORD: z.string().optional(),
     BETTER_AUTH_SECRET: z.string().min(32).optional(),
