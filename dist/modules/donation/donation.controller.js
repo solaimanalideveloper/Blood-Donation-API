@@ -48,7 +48,12 @@ const getRequest = async (req, res) => {
 };
 const updateRequestStatus = async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
-    const result = await donationService.updateRequestStatus(id, req.body.status, { id: req.user.id, role: req.user.role });
+    const result = await donationService.updateRequestStatus(id, req.body.status, {
+        id: req.user.id,
+        role: req.user.role,
+        name: req.user.name,
+        email: req.user.email,
+    });
     res.status(200).json({ data: result });
 };
 const deleteRequest = async (req, res) => {

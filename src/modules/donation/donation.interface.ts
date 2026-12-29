@@ -6,6 +6,7 @@ export type DonationRequestStatus = "pending" | "inprogress" | "done" | "cancele
 
 export interface IDonationRequest {
   _id?: ObjectId;
+  requesterId?: ObjectId;
   donorId: ObjectId | null;
   recipientId: ObjectId | null;
   hospitalId: ObjectId | null;
@@ -96,4 +97,6 @@ export interface DonationListFilters {
 export interface DonationActor {
   id: string;
   role: UserRole;
+  name?: string | null;
+  email?: string;
 }

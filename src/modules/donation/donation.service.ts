@@ -36,18 +36,35 @@ function escapeRegex(value: string) {
 
 async function roleScope(actor: DonationActor) {
   if (actor.role === "admin") return {};
-  if (actor.role === "donor") return { donorId: objectId(actor.id) };
+  if (actor.role === "donor") {
+    const id = objectId(actor.id);
+    return {
+      $or: [
+        { requesterId: id },
+        { requesterId: { $exists: false }, donorId: id },
+        { donorId: id },
+      ],
+    };
+  }
   if (actor.role === "recipient") return { recipientId: objectId(actor.id) };
   if (actor.role === "volunteer") return {};
   return { hospitalId: { $in: await getOwnedHospitalIds(actor.id) } };
 }
 
+function getRequesterId(request: IDonationRequest) {
+  return request.requesterId ?? request.recipientId ?? request.donorId;
+}
+
 async function canAccessRequest(request: IDonationRequest, actor: DonationActor) {
   if (actor.role === "admin") return true;
   if (actor.role === "volunteer") return true;
-  const directOwner = [request.donorId, request.recipientId, request.hospitalId].some(
-    (id) => id?.toString() === actor.id,
-  );
+  const isRequester = getRequesterId(request)?.toString() === actor.id;
+  if (actor.role === "donor" && request.status === "pending") return true;
+  const directOwner =
+    isRequester ||
+    (actor.role === "donor" && request.donorId?.toString() === actor.id) ||
+    (actor.role === "recipient" && request.recipientId?.toString() === actor.id) ||
+    request.hospitalId?.toString() === actor.id;
   if (directOwner) return true;
   return (
     actor.role === "hospital" &&
@@ -65,7 +82,8 @@ async function actorCanChangeRequest(
   if (actor.role === "volunteer") return true;
   if (
     (actor.role === "donor" &&
-      request.donorId?.toString() === actor.id &&
+      (getRequesterId(request)?.toString() === actor.id ||
+        request.donorId?.toString() === actor.id) &&
       nextStatus === "canceled") ||
     (actor.role === "recipient" &&
       request.recipientId?.toString() === actor.id &&
@@ -128,9 +146,10 @@ export async function createRequest(
 
   const now = new Date();
   const request: IDonationRequest = {
-    donorId: actor.role === "donor" ? objectId(actor.id) : null,
+    requesterId: objectId(actor.id),
+    donorId: null,
     recipientId:
-      actor.role === "recipient" || actor.role === "admin"
+      actor.role === "recipient"
         ? objectId(actor.id)
         : null,
     hospitalId,
@@ -173,8 +192,8 @@ export async function updateRequest(
 
   const isOwner =
     actor.role === "admin" ||
-    (actor.role === "donor" && request.donorId?.toString() === actor.id) ||
-    (actor.role === "recipient" && request.recipientId?.toString() === actor.id);
+    ((actor.role === "donor" || actor.role === "recipient") &&
+      getRequesterId(request)?.toString() === actor.id);
   if (!isOwner) {
     throw new AppError(403, "FORBIDDEN", "You cannot update this donation request");
   }
@@ -186,7 +205,12 @@ export async function updateRequest(
     _id: request._id,
     status: request.status,
   };
-  if (actor.role === "donor") filter.donorId = objectId(actor.id);
+  if (actor.role === "donor") {
+    filter.$or = [
+      { requesterId: objectId(actor.id) },
+      { requesterId: { $exists: false }, donorId: objectId(actor.id) },
+    ];
+  }
   if (actor.role === "recipient") filter.recipientId = objectId(actor.id);
 
   const updated = await donationRequestsCollection.findOneAndUpdate(
@@ -296,7 +320,11 @@ export async function getRequests(filters: DonationListFilters, actor: DonationA
     query.$or = [
       { recipientName: searchRegex },
       ...(requesterIds.length
-        ? [{ donorId: { $in: requesterIds } }, { recipientId: { $in: requesterIds } }]
+        ? [
+            { requesterId: { $in: requesterIds } },
+            { donorId: { $in: requesterIds } },
+            { recipientId: { $in: requesterIds } },
+          ]
         : []),
     ];
   }
@@ -340,7 +368,7 @@ export async function getRequests(filters: DonationListFilters, actor: DonationA
   const donorById = new Map(donors.map((donor) => [donor._id.toString(), donor]));
   const requesterIds = actor.role === "admin"
     ? [...new Set(requests.flatMap((request) => {
-        const requesterId = request.recipientId ?? request.donorId;
+        const requesterId = getRequesterId(request);
         return requesterId ? [requesterId.toString()] : [];
       }))].map(objectId)
     : [];
@@ -367,7 +395,7 @@ export async function getRequests(filters: DonationListFilters, actor: DonationA
           ...(actor.role === "admin"
             ? {
                 requesterName: (() => {
-                  const requesterId = request.recipientId ?? request.donorId;
+                  const requesterId = getRequesterId(request);
                   return requesterId ? requesterById.get(requesterId.toString())?.name ?? null : null;
                 })(),
               }
@@ -444,7 +472,7 @@ export async function getFundableRequests(filters: {
   upazila?: string;
 }) {
   const query: Filter<IDonationRequest> = {
-    status: { $in: ["pending", "inprogress"] },
+    status: "pending",
     ...(filters.bloodGroup ? { bloodGroup: filters.bloodGroup } : {}),
     ...(filters.district ? { district: filters.district } : {}),
     ...(filters.upazila ? { upazila: filters.upazila } : {}),
@@ -485,6 +513,13 @@ export async function getRequestById(id: string, actor: DonationActor) {
   if (!(await canAccessRequest(request, actor))) {
     throw new AppError(403, "FORBIDDEN", "You cannot access this donation request");
   }
+  const requesterId = getRequesterId(request);
+  const requester = requesterId
+    ? await db.collection("users").findOne(
+        { _id: requesterId },
+        { projection: { name: 1, email: 1 } },
+      )
+    : null;
   if (actor.role === "volunteer") {
     const eligibility = await getCompletionEligibility([request]);
     return toVolunteerDonationRequest(
@@ -492,7 +527,13 @@ export async function getRequestById(id: string, actor: DonationActor) {
       eligibility.get(request._id!.toString()) ?? false,
     );
   }
-  return { ...request, id: request._id.toString() };
+  return {
+    ...request,
+    id: request._id.toString(),
+    requesterName: requester?.name ?? null,
+    requesterEmail: requester?.email ?? null,
+    isRequester: requesterId?.toString() === actor.id,
+  };
 }
 
 export async function deleteRequest(id: string, actor: DonationActor) {
@@ -501,8 +542,8 @@ export async function deleteRequest(id: string, actor: DonationActor) {
 
   const isOwner =
     actor.role === "admin" ||
-    (actor.role === "donor" && request.donorId?.toString() === actor.id) ||
-    (actor.role === "recipient" && request.recipientId?.toString() === actor.id);
+    ((actor.role === "donor" || actor.role === "recipient") &&
+      getRequesterId(request)?.toString() === actor.id);
   if (!isOwner) {
     throw new AppError(403, "FORBIDDEN", "You cannot delete this donation request");
   }
@@ -514,7 +555,12 @@ export async function deleteRequest(id: string, actor: DonationActor) {
     _id: request._id,
     status: request.status,
   };
-  if (actor.role === "donor") filter.donorId = objectId(actor.id);
+  if (actor.role === "donor") {
+    filter.$or = [
+      { requesterId: objectId(actor.id) },
+      { requesterId: { $exists: false }, donorId: objectId(actor.id) },
+    ];
+  }
   if (actor.role === "recipient") filter.recipientId = objectId(actor.id);
 
   if (actor.role === "admin") {
@@ -639,6 +685,10 @@ export async function updateRequestStatus(
   nextStatus: DonationRequestStatus,
   actor: DonationActor,
 ) {
+  if (nextStatus === "inprogress" && actor.role === "donor") {
+    return acceptDonationRequest(id, actor);
+  }
+
   const session = client.startSession();
   const result = { updated: null as IDonationRequest | null };
 
@@ -727,6 +777,58 @@ export async function updateRequestStatus(
     id: result.updated._id!.toString(),
     status: result.updated.status,
     updatedAt: result.updated.updatedAt,
+  };
+}
+
+async function acceptDonationRequest(id: string, actor: DonationActor) {
+  const requestId = objectId(id);
+  const request = await donationRequestsCollection.findOne({ _id: requestId });
+  if (!request) throw new AppError(404, "NOT_FOUND", "Donation request not found");
+  if (getRequesterId(request)?.toString() === actor.id) {
+    throw new AppError(403, "FORBIDDEN", "You cannot donate to your own request");
+  }
+  if (request.status !== "pending") {
+    throw new AppError(409, "CONFLICT", "This donation request is no longer available");
+  }
+  if (!actor.email) {
+    throw new AppError(401, "UNAUTHORIZED", "Your authenticated donor identity is unavailable");
+  }
+
+  const donorId = objectId(actor.id);
+  const profile = await db.collection("donorProfiles").findOne({ userId: donorId });
+  const now = new Date();
+  const donorSnapshot = {
+    donorId,
+    name: actor.name ?? "",
+    email: actor.email,
+    bloodGroup: profile?.bloodGroup ?? request.bloodGroup,
+    district: profile?.district ?? "",
+    upazila: profile?.upazila ?? "",
+    phone: profile?.phone ?? null,
+    capturedAt: now,
+  };
+  const requesterId = getRequesterId(request);
+  const updated = await donationRequestsCollection.findOneAndUpdate(
+    { _id: requestId, status: "pending" },
+    {
+      $set: {
+        ...(requesterId ? { requesterId } : {}),
+        donorId,
+        donorSnapshot,
+        status: "inprogress",
+        updatedAt: now,
+      },
+    },
+    { returnDocument: "after" },
+  );
+  if (!updated) {
+    const current = await donationRequestsCollection.findOne({ _id: requestId });
+    if (!current) throw new AppError(404, "NOT_FOUND", "Donation request not found");
+    throw new AppError(409, "CONFLICT", "This donation request has already been accepted");
+  }
+  return {
+    ...updated,
+    id: updated._id!.toString(),
   };
 }
 

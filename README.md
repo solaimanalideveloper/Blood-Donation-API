@@ -1,6 +1,54 @@
 # Blood Donation API
 
-এটি ব্লাড ডোনেশন Assignment-এর REST API server। সব API endpoint `http://localhost:5000/api/v1` দিয়ে শুরু হবে।
+## Project Overview
+
+This is the REST API for the Blood Donation Management System. It provides session authentication, role-based authorization, donation and donor management, hospitals, inventory, appointments, funding, Stripe payments, contact messages, dashboard statistics, and chatbot support.
+
+## API Architecture
+
+- Express 5 application in `src/app.ts`
+- MongoDB/Mongoose persistence
+- Better Auth sessions
+- Zod request validation
+- Middleware for CORS, Helmet, rate limiting, authentication, RBAC, and errors
+- Module-based routes under `src/modules`
+- REST API base path: `/api/v1`
+- Health endpoint: `/health`
+
+## Technology Stack
+
+- Node.js
+- TypeScript
+- Express.js
+- MongoDB and Mongoose
+- Better Auth
+- Zod
+- Stripe
+- Helmet
+- CORS
+- express-rate-limit
+
+## Main API Modules
+
+| Module | Responsibility |
+|---|---|
+| Auth/User | Registration, session login/logout, profile, admin user management |
+| Donor/Donor Search | Public and filtered donor discovery |
+| Donation | Donation requests, responses, status lifecycle, donation records |
+| Hospital | Hospital records and approval workflow |
+| Inventory | Hospital blood inventory and stock adjustments |
+| Appointments | Appointment creation and status management |
+| Dashboard | Statistics and inventory summaries |
+| Funding/Payment | Funding records, Stripe Checkout, webhook handling |
+| Contact | Public submissions and admin inbox/status workflow |
+| Chatbot | Rule-based chatbot endpoint |
+
+## Installation
+
+```bash
+cd Blood-Donation-API
+npm install
+```
 
 ## API ব্যবহার বিধি
 
@@ -129,11 +177,12 @@ POST /api/v1/auth/sign-up
 ```json
 {
   "email": "donor@example.com",
-  "password": "StrongPass123",
   "name": "Blood Donor",
   "role": "donor"
 }
 ```
+
+Send the account password through the normal secure request field. Do not include passwords in documentation or logs.
 
 `role`-এর allowed value: `donor`, `recipient`, `hospital`। এটি public endpoint।
 
@@ -145,8 +194,7 @@ POST /api/v1/auth/sign-in
 
 ```json
 {
-  "email": "donor@example.com",
-  "password": "StrongPass123"
+  "email": "donor@example.com"
 }
 ```
 
@@ -521,6 +569,8 @@ GET /api/v1/contact?page=1&limit=10&status=new
 
 Authentication প্রয়োজন। শুধু `admin`।
 
+ফলাফলে sender-এর `name`, `email`, `subject`, পূর্ণ `message`, `status` এবং `createdAt` থাকে। `page`, `limit` ও `status` দিয়ে তালিকা সীমিত করা যায়।
+
 ### ১০.৩ Contact status update
 
 ```http
@@ -533,7 +583,7 @@ PATCH /api/v1/contact/:id/status
 }
 ```
 
-Allowed status: `new`, `read`, `resolved`। শুধু `admin`।
+Allowed status: `new`, `read`, `resolved`। শুধু `admin`; status কেবল `new` থেকে `read` এবং `read` থেকে `resolved` করা যায়।
 
 ---
 
@@ -706,7 +756,7 @@ Better Auth এই prefix-এ session এবং authentication সংক্র�
 
 ## Environment variable
 
-`.env` ফাইল তৈরির example:
+Configure `.env` using variable names only. Never commit secret values.
 
 ```env
 PORT=5000
@@ -715,12 +765,12 @@ API_URL=http://localhost:5000
 FRONTEND_URL=http://localhost:3000
 CORS_ORIGIN=http://localhost:3000
 MONGODB_URI=mongodb://127.0.0.1:27017/blood-donation
-BETTER_AUTH_SECRET=replace-with-at-least-32-character-secret
+BETTER_AUTH_SECRET=[SECRET_VALUE]
 BETTER_AUTH_URL=http://localhost:5000
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
-SEED_ADMIN_EMAIL=
-SEED_ADMIN_PASSWORD=
+STRIPE_SECRET_KEY=[SECRET_VALUE]
+STRIPE_WEBHOOK_SECRET=[SECRET_VALUE]
+SEED_ADMIN_EMAIL=[ADMIN_EMAIL]
+SEED_ADMIN_PASSWORD=[SECRET_VALUE]
 SEED_ADMIN_NAME=Development Admin
 RATE_LIMIT_WINDOW_MS=60000
 RATE_LIMIT_MAX=100
@@ -785,3 +835,19 @@ npm test
 - Blocked user authentication middleware দিয়ে reject হবে।
 - সাধারণ `/api/v1` route-এর default rate limit ৬০ সেকেন্ডে সর্বোচ্চ ১০০ request।
 - Authentication attempt-এর আলাদা ও কঠোর rate limit আছে।
+
+## Deployment Guidance
+
+- Set `NODE_ENV=production`, MongoDB, Better Auth, CORS, Stripe, and seed variables through the deployment platform.
+- Set `CORS_ORIGIN` exactly to the deployed frontend origin.
+- Set `BETTER_AUTH_URL` and `API_URL` to the deployed API origin.
+- Configure the Stripe webhook endpoint with the deployed `/api/v1/webhooks/stripe` URL.
+- Use HTTPS and a secret-backed Stripe webhook configuration.
+- Keep MongoDB credentials, session secrets, Stripe keys, and admin seed credentials out of Git.
+- Run `npm run build` and start `dist/server.js` with `npm start`.
+
+## API Documentation Reference
+
+- API endpoint details and request/response examples are documented in this README.
+- Live API URL: `[BACKEND_API_LIVE_URL]`
+- Production deployment status: **Pending / Needs Verification**

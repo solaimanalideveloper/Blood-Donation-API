@@ -20,6 +20,7 @@ export async function listContacts(
           name: 1,
           email: 1,
           subject: 1,
+          message: 1,
           status: 1,
           userId: 1,
           createdAt: 1,

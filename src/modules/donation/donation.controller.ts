@@ -65,7 +65,12 @@ const updateRequestStatus = async (req: Request, res: Response) => {
   const result = await donationService.updateRequestStatus(
     id,
     req.body.status,
-    { id: req.user!.id, role: req.user!.role },
+    {
+      id: req.user!.id,
+      role: req.user!.role,
+      name: req.user!.name,
+      email: req.user!.email,
+    },
   );
   res.status(200).json({ data: result });
 };

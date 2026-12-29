@@ -33,6 +33,7 @@ export async function getContacts(filters: ContactListFilters) {
       name: item.name,
       email: item.email,
       subject: item.subject,
+      message: item.message,
       status: item.status,
       userId: item.userId?.toString() ?? null,
       createdAt: item.createdAt,

@@ -14,6 +14,7 @@ const secondRequestId = new ObjectId("000000000000000000000012");
 
 type TestRequest = {
   _id: ObjectId;
+  requesterId: ObjectId | null;
   donorId: ObjectId | null;
   recipientId: ObjectId | null;
   hospitalId: ObjectId | null;
@@ -26,10 +27,26 @@ type TestRequest = {
   createdAt: Date;
   updatedAt: Date;
   appointmentId: ObjectId | null;
-  donorSnapshot: null;
+  donorSnapshot: {
+    donorId: ObjectId;
+    name: string;
+    email: string;
+    bloodGroup: string;
+    district: string;
+    upazila: string;
+    phone: string | null;
+    capturedAt: Date;
+  } | null;
 };
 
 let requests: TestRequest[] = [];
+let authenticatedUser = {
+  id: volunteerId.toString(),
+  email: "volunteer@example.test",
+  name: "Test Volunteer",
+  role: "volunteer",
+  status: "active",
+};
 let completionUserExists = false;
 let completionProfile: {
   bloodGroup?: string;
@@ -45,6 +62,7 @@ function createRequest(id: ObjectId, status: TestRequest["status"]): TestRequest
   const now = new Date("2026-12-01T10:00:00.000Z");
   return {
     _id: id,
+    requesterId: null,
     donorId: null,
     recipientId: null,
     hospitalId: null,
@@ -77,14 +95,32 @@ function resetCompletionData() {
   inventoryUnits = 0;
 }
 
-function matches(request: TestRequest, filter: Record<string, unknown>) {
+function matches(
+  request: TestRequest,
+  filter: Record<string, unknown>,
+): boolean {
   return Object.entries(filter).every(([key, value]) => {
     if (key === "_id" && value instanceof ObjectId) return request._id.equals(value);
+    if (key === "$or" && Array.isArray(value)) {
+      return value.some((condition) =>
+        matches(request, condition as Record<string, unknown>),
+      );
+    }
     if (key === "status") {
       if (value && typeof value === "object" && "$in" in value) {
         return (value.$in as TestRequest["status"][]).includes(request.status);
       }
       return request.status === value;
+    }
+    if (["requesterId", "donorId", "recipientId", "hospitalId"].includes(key)) {
+      const current = request[key as "requesterId" | "donorId" | "recipientId" | "hospitalId"];
+      if (value && typeof value === "object" && "$exists" in value) {
+        return (value.$exists as boolean) === (current !== null);
+      }
+      if (value && typeof value === "object" && "$ne" in value) {
+        return !current || !current.equals(value.$ne as ObjectId);
+      }
+      if (value instanceof ObjectId) return current?.equals(value) ?? false;
     }
     return true;
   });
@@ -197,13 +233,22 @@ const fakeDb = {
               ? [{ _id: completionDonorId }]
               : [],
         }),
-        findOne: async () => completionUserExists
-          ? {
-              _id: completionDonorId,
-              name: "Test Donor",
-              email: "donor@example.test",
-            }
-          : null,
+        findOne: async (filter?: { _id?: ObjectId }) => {
+          if (filter?._id?.equals(completionHospitalId)) {
+            return {
+              _id: completionHospitalId,
+              name: "Request Owner",
+              email: "requester@example.test",
+            };
+          }
+          return completionUserExists
+            ? {
+                _id: completionDonorId,
+                name: "Test Donor",
+                email: "donor@example.test",
+              }
+            : null;
+        },
       };
     }
     if (name === "donorProfiles") {
@@ -232,7 +277,7 @@ mock.module(authConfigUrl, {
       api: {
         getSession: async ({ headers }: { headers: Headers }) =>
           headers.get("cookie")
-            ? { user: { id: volunteerId.toString() } }
+            ? { user: { id: authenticatedUser.id } }
             : null,
       },
     },
@@ -242,11 +287,11 @@ mock.module(authModelUrl, {
   exports: {
     usersCollection: {
       findOne: async () => ({
-        _id: volunteerId,
-        email: "volunteer@example.test",
-        name: "Test Volunteer",
-        role: "volunteer",
-        status: "active",
+        _id: new ObjectId(authenticatedUser.id),
+        email: authenticatedUser.email,
+        name: authenticatedUser.name,
+        role: authenticatedUser.role,
+        status: authenticatedUser.status,
       }),
     },
   },
@@ -306,6 +351,14 @@ test("volunteer donation-request API permissions are enforced over HTTP", async 
         ...init.headers,
       },
     });
+  const sendWithoutAuth = (path: string, init: RequestInit = {}) =>
+    fetch(`${baseUrl}${path}`, {
+      ...init,
+      headers: {
+        ...(init.body ? { "content-type": "application/json" } : {}),
+        ...init.headers,
+      },
+    });
 
   await t.test("GET list returns volunteer-accessible requests and pagination", async () => {
     resetCompletionData();
@@ -348,7 +401,7 @@ test("volunteer donation-request API permissions are enforced over HTTP", async 
     assert.equal("hospitalId" in body.data[0], false);
   });
 
-  await t.test("GET fundable requests returns only active public request fields", async () => {
+  await t.test("GET fundable requests returns only pending public request fields", async () => {
     requests = [
       createRequest(firstRequestId, "pending"),
       createRequest(secondRequestId, "inprogress"),
@@ -359,11 +412,8 @@ test("volunteer donation-request API permissions are enforced over HTTP", async 
     const body = await response.json();
 
     assert.equal(response.status, 200);
-    assert.deepEqual(body.data.map((request: { status: string }) => request.status), [
-      "pending",
-      "inprogress",
-    ]);
-    assert.deepEqual(body.meta, { page: 1, limit: 10, total: 2, totalPages: 1 });
+    assert.deepEqual(body.data.map((request: { status: string }) => request.status), ["pending"]);
+    assert.deepEqual(body.meta, { page: 1, limit: 10, total: 1, totalPages: 1 });
     assert.equal("recipientName" in body.data[0], false);
     assert.equal("donorId" in body.data[0], false);
     assert.equal("contactNumber" in body.data[0], false);
@@ -412,13 +462,45 @@ test("volunteer donation-request API permissions are enforced over HTTP", async 
     assert.equal(body.data.status, "pending");
   });
 
+  await t.test("GET by ID exposes requester details to an eligible donor", async () => {
+    authenticatedUser = {
+      id: completionDonorId.toString(),
+      email: "donor@example.test",
+      name: "Test Donor",
+      role: "donor",
+      status: "active",
+    };
+    const request = createRequest(firstRequestId, "pending");
+    request.requesterId = completionHospitalId;
+    requests = [request];
+
+    const response = await send(`/${firstRequestId.toString()}`);
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.data.requesterName, "Request Owner");
+    assert.equal(body.data.requesterEmail, "requester@example.test");
+    assert.equal(body.data.isRequester, false);
+  });
+
   await t.test("PATCH status accepts a valid volunteer transition", async () => {
     resetCompletionData();
+    authenticatedUser = {
+      id: volunteerId.toString(),
+      email: "volunteer@example.test",
+      name: "Test Volunteer",
+      role: "volunteer",
+      status: "active",
+    };
     requests = [createRequest(firstRequestId, "pending")];
 
     const response = await send(`/${firstRequestId.toString()}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status: "inprogress" }),
+      body: JSON.stringify({
+        status: "inprogress",
+        donorName: "Untrusted Name",
+        donorEmail: "untrusted@example.test",
+      }),
     });
     const body = await response.json();
 
@@ -477,7 +559,126 @@ test("volunteer donation-request API permissions are enforced over HTTP", async 
     assert.equal(requests[0].status, "inprogress");
   });
 
+  await t.test("PATCH status accepts a pending request for the authenticated donor", async () => {
+    resetCompletionData();
+    authenticatedUser = {
+      id: completionDonorId.toString(),
+      email: "donor@example.test",
+      name: "Authenticated Donor",
+      role: "donor",
+      status: "active",
+    };
+    const request = createRequest(firstRequestId, "pending");
+    request.requesterId = completionHospitalId;
+    requests = [request];
+
+    const response = await send(`/${firstRequestId.toString()}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        status: "inprogress",
+        donorName: "Untrusted Name",
+        donorEmail: "untrusted@example.test",
+      }),
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.data.status, "inprogress");
+    assert.equal(body.data.donorId, completionDonorId.toString());
+    assert.equal(body.data.donorSnapshot.name, "Authenticated Donor");
+    assert.equal(body.data.donorSnapshot.email, "donor@example.test");
+    assert.equal(request.donorSnapshot?.donorId.equals(completionDonorId), true);
+
+    const duplicateResponse = await send(`/${firstRequestId.toString()}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "inprogress" }),
+    });
+    assert.equal(duplicateResponse.status, 409);
+  });
+
+  await t.test("concurrent donation attempts can only accept a request once", async () => {
+    authenticatedUser = {
+      id: completionDonorId.toString(),
+      email: "donor@example.test",
+      name: "Authenticated Donor",
+      role: "donor",
+      status: "active",
+    };
+    const request = createRequest(firstRequestId, "pending");
+    request.requesterId = completionHospitalId;
+    requests = [request];
+
+    const [first, second] = await Promise.all([
+      send(`/${firstRequestId.toString()}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "inprogress" }),
+      }),
+      send(`/${firstRequestId.toString()}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "inprogress" }),
+      }),
+    ]);
+
+    assert.deepEqual([first.status, second.status].sort(), [200, 409]);
+    assert.equal(request.status, "inprogress");
+  });
+
+  await t.test("PATCH status prevents a requester from accepting their own request", async () => {
+    authenticatedUser = {
+      id: completionDonorId.toString(),
+      email: "donor@example.test",
+      name: "Authenticated Donor",
+      role: "donor",
+      status: "active",
+    };
+    const request = createRequest(firstRequestId, "pending");
+    request.requesterId = completionDonorId;
+    requests = [request];
+
+    const response = await send(`/${firstRequestId.toString()}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "inprogress" }),
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 403);
+    assert.equal(body.error.code, "FORBIDDEN");
+    assert.equal(request.status, "pending");
+  });
+
+  await t.test("PATCH status rejects blocked and unauthenticated donors", async () => {
+    authenticatedUser = {
+      id: completionDonorId.toString(),
+      email: "donor@example.test",
+      name: "Authenticated Donor",
+      role: "donor",
+      status: "blocked",
+    };
+    requests = [createRequest(firstRequestId, "pending")];
+
+    const blockedResponse = await send(`/${firstRequestId.toString()}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "inprogress" }),
+    });
+    assert.equal(blockedResponse.status, 403);
+
+    authenticatedUser.status = "active";
+    const unauthorizedResponse = await sendWithoutAuth(
+      `/${firstRequestId.toString()}/status`,
+      { method: "PATCH", body: JSON.stringify({ status: "inprogress" }) },
+    );
+    assert.equal(unauthorizedResponse.status, 401);
+    assert.equal(requests[0].status, "pending");
+  });
+
   await t.test("POST create is forbidden", async () => {
+    authenticatedUser = {
+      id: volunteerId.toString(),
+      email: "volunteer@example.test",
+      name: "Test Volunteer",
+      role: "volunteer",
+      status: "active",
+    };
     resetCompletionData();
     const response = await send("", {
       method: "POST",
