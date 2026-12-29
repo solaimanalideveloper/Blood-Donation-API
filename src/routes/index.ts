@@ -18,6 +18,7 @@ import { contactRouter } from "../modules/contact/contact.routes.ts";
 import { chatbotRouter } from "../modules/chatbot/chatbot.routes.ts";
 import { inventoryRouter } from "../modules/inventory/inventory.routes.ts";
 import { appointmentsRouter } from "../modules/appointments/appointments.routes.ts";
+import { avatarUploadRouter } from "../modules/image-upload/avatar-upload.routes.ts";
 
 const router = Router();
 
@@ -36,5 +37,6 @@ router.use("/contact", contactRouter);
 router.use("/chatbot", chatbotRouter);
 router.use("/inventory", inventoryRouter);
 router.use("/appointments", appointmentsRouter);
+router.use("/uploads/avatar", avatarUploadRouter);
 
 export default router;

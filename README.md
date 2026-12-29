@@ -33,7 +33,7 @@ src/
   middlewares/           authentication, optional auth, RBAC, validation, errors
   modules/               auth, user, donor, donation, hospital, inventory,
                          appointments, dashboard, funding, payment,
-                         contact, chatbot
+                         contact, chatbot, image-upload
   routes/index.ts        /api/v1 resource routers
   scripts/               admin seed ও hospital import utilities
 ```
@@ -91,6 +91,7 @@ src/
 | Payments | `POST /api/v1/webhooks/stripe` | Stripe webhook; raw payload signature verification ও duplicate event protection |
 | Contact | `POST /api/v1/contact` | Public/optional auth; rate-limited message submission |
 | Contact | `GET /api/v1/contact`, `PATCH /api/v1/contact/:id/status` | Admin; inbox, filtering, status workflow |
+| Avatar upload | `POST /api/v1/uploads/avatar` | Public, rate-limited; accepts a supported image up to 5 MB and returns an HTTPS ImageBB URL |
 | Rule-based chatbot | `POST /api/v1/chatbot/message` | Public, rate-limited FAQ endpoint |
 
 `GET /` API-এর basic greeting দেয়। এটি frontend landing page নয়; frontend landing page Next.js app-এ `/`।
@@ -138,7 +139,7 @@ Development API default port `5000`; frontend development port `3000`। Fronten
 
 ### API environment variable names
 
-`.env.example` অনুসারে: `PORT`, `NODE_ENV`, `API_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `MONGODB_URI`, `BETTER_AUTH_SECRET`, `JWT_SECRET` (optional; absent হলে `BETTER_AUTH_SECRET` ব্যবহার হয়), `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`।
+`.env.example` অনুসারে: `PORT`, `NODE_ENV`, `API_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `MONGODB_URI`, `BETTER_AUTH_SECRET`, `JWT_SECRET` (optional; absent হলে `BETTER_AUTH_SECRET` ব্যবহার হয়), `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `IMAGEBB_API_KEY` (server-only, optional), `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`।
 
 `.env` commit করবেন না। Secret values কেবল local secret store/deployment environment-এ রাখুন; README, chat বা logs-এ paste করবেন না।
 

@@ -33,6 +33,7 @@
 
 - 2026-12-30 — যেকোনো পরবর্তী project change-এর সংক্ষিপ্ত dated record রাখার নিয়ম যোগ করা হয়েছে; README-তে বিস্তারিত বর্তমান project documentation রাখার নির্দেশ স্পষ্ট করা হয়েছে।
 - 2026-12-30 — Sign-up/sign-in থেকে ১৫ মিনিটের HS256 access token issue এবং protected API-তে Bearer verification যোগ; cookie session compatibility রাখা হয়েছে। `npm test` (44 pass), `npm run typecheck`, `npm run build` pass।
+- 2026-12-30 — Rate-limited `POST /api/v1/uploads/avatar` ImageBB proxy যোগ; server-only key, MIME/5 MB validation এবং focused route tests। Backend tests (46), typecheck/build pass.
 
 ## Useful source locations
 
