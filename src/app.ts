@@ -11,6 +11,7 @@ import errorHandler from "./middlewares/error.ts";
 import createRateLimiter from "./utils/rate-limit.ts";
 
 const app: Express = express();
+app.set("trust proxy", 1);
 
 app.use(databaseReady);
 app.use(helmet());
