@@ -1,3 +1,4 @@
+/// <reference path="./types/express.d.ts" />
 import { disconnectFromMongoDB } from "./config/db.ts";
 import { initializeDatabase } from "./config/database.ts";
 import { env } from "./config/env.ts";
@@ -15,7 +16,10 @@ startServer().catch(async (error: unknown) => {
   try {
     await disconnectFromMongoDB();
   } catch (disconnectError) {
-    console.error("Failed to close MongoDB after startup failure", disconnectError);
+    console.error(
+      "Failed to close MongoDB after startup failure",
+      disconnectError,
+    );
   }
   process.exitCode = 1;
 });
