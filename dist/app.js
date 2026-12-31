@@ -10,6 +10,7 @@ import databaseReady from "./middlewares/database-ready.js";
 import errorHandler from "./middlewares/error.js";
 import createRateLimiter from "./utils/rate-limit.js";
 const app = express();
+app.set("trust proxy", 1);
 app.use(databaseReady);
 app.use(helmet());
 app.use(cors({
@@ -41,7 +42,7 @@ app.get("/health", createRateLimiter(60_000, 60, "Too many health checks"), (_re
     res.status(200).json({ status: "ok" });
 });
 app.get("/", (req, res) => {
-    res.send("Hello World! for Blood Donation API");
+    res.send("Hello World! for Blood Donation Application API");
 });
 app.use(errorHandler);
 export default app;

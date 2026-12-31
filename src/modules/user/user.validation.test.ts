@@ -53,7 +53,7 @@ test("profile update accepts a date-input value for last donation date", () => {
 test("admin profile fields and bounded user search are validated", () => {
   assert.equal(
     profileUpdateSchema.safeParse({
-      name: "LifeDrop Admin",
+      name: "Blood Donation Application Admin",
       avatarUrl: "https://example.test/avatar.png",
       bloodGroup: "AB+",
       district: "Dhaka",

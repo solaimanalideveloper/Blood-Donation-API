@@ -6,7 +6,7 @@ async function startServer() {
     await initializeDatabase();
     const { default: app } = await import("./app.js");
     app.listen(env.PORT, () => {
-        console.log(`Blood Donation API listening on port ${env.PORT}`);
+        console.log(`Blood Donation Application API listening on port ${env.PORT}`);
     });
 }
 startServer().catch(async (error) => {

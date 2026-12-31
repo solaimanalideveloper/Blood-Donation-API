@@ -1,6 +1,6 @@
-# LifeDrop — Backend API
+# Blood Donation Application — Backend API
 
-LifeDrop হলো রক্তদাতা, রক্তের প্রয়োজন থাকা ব্যক্তি, হাসপাতাল ও volunteer-দের জন্য একটি blood-donation coordination application। এই folder-এ Express API, MongoDB persistence, authentication, authorization এবং payment integration আছে। Frontend-এর বিবরণও নিচে দেওয়া হয়েছে, কারণ দুই project একসঙ্গে কাজ করে।
+Blood Donation Application রক্তদাতা, রক্তের প্রয়োজন থাকা ব্যক্তি, হাসপাতাল ও volunteer-দের blood-donation coordination workflow-তে যুক্ত করে। এই folder-এ Express API, MongoDB persistence, authentication, authorization এবং payment integration আছে। Frontend-এর বিবরণও নিচে দেওয়া হয়েছে, কারণ দুই অংশ একসঙ্গে কাজ করে।
 
 ## Project map
 

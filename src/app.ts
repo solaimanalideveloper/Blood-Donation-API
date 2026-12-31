@@ -69,7 +69,7 @@ app.get(
 );
 
 app.get("/", (req: Request, res: Response) => {
-  res.send("Hello World! for Blood Donation API");
+  res.send("Hello World! for Blood Donation Application API");
 });
 
 app.use(errorHandler);
