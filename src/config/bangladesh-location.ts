@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import divisionsFile from "../data/bangladesh/divisions.json" with { type: "json" };
+import districtsFile from "../data/bangladesh/districts.json" with { type: "json" };
+import upazilasFile from "../data/bangladesh/upazilas.json" with { type: "json" };
 
 type LocationRow = {
   id: string;
@@ -10,40 +10,31 @@ type LocationRow = {
   district_id?: string;
 };
 
-type LocationFile = {
-  table?: {
-    data?: LocationRow[];
-  }[];
-};
+type GeocodeFile = Array<{ type?: string; data?: LocationRow[] }>;
 
-function readGeocodeFile(fileName: string): LocationRow[] {
-  const candidates = [
-    resolve(process.cwd(), "..", "Blood-Donation-WEB", "lib", "bangladesh-data", fileName),
-    resolve(process.cwd(), "Blood-Donation-WEB", "lib", "bangladesh-data", fileName),
-    resolve(fileURLToPath(new URL("../../../Blood-Donation-WEB/lib/bangladesh-data/", import.meta.url)), fileName),
-  ];
-
-  for (const candidate of candidates) {
-    try {
-      const parsed = JSON.parse(readFileSync(candidate, "utf8")) as Array<LocationRow | { type?: string; data?: LocationRow[] }>;
-      const table = parsed.find((item) => "type" in item && item.type === "table" && item.data);
-      if (table && "data" in table && table.data) return table.data;
-    } catch {
-      // Try the next supported monorepo/runtime location.
-    }
-  }
-
-  throw new Error(`Bangladesh geocode file not found: ${fileName}`);
+function rowsFrom(file: unknown): LocationRow[] {
+  const table = (file as GeocodeFile).find(
+    (item) => item.type === "table" && item.data,
+  );
+  if (!table?.data) throw new Error("Invalid Bangladesh geocode file");
+  return table.data;
 }
 
-const divisions = readGeocodeFile("divisions.json");
-const districts = readGeocodeFile("districts.json");
-const upazilas = readGeocodeFile("upazilas.json");
+const divisions = rowsFrom(divisionsFile);
+const districts = rowsFrom(districtsFile);
+const upazilas = rowsFrom(upazilasFile);
 
-export function validateHospitalLocation(divisionId: string, districtId: string, upazilaId: string) {
+export function validateHospitalLocation(
+  divisionId: string,
+  districtId: string,
+  upazilaId: string,
+) {
   const division = divisions.find((item) => item.id === divisionId);
-  const district = districts.find((item) => item.id === districtId && item.division_id === divisionId);
-  const upazila = upazilas.find((item) => item.id === upazilaId && item.district_id === districtId);
+  const district = districts.find(
+    (item) => item.id === districtId && item.division_id === divisionId,
+  );
+  const upazila = upazilas.find(
+    (item) => item.id === upazilaId && item.district_id === districtId,
+  );
   return Boolean(division && district && upazila);
 }
-

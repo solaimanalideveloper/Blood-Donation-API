@@ -1,3 +1,4 @@
+/// <reference path="./types/express.d.ts" />
 import { disconnectFromMongoDB } from "./config/db.js";
 import { initializeDatabase } from "./config/database.js";
 import { env } from "./config/env.js";
